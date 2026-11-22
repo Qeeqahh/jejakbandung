@@ -1,0 +1,50 @@
+# JejakBandung: core-service (PocketBase) + gateway (Nginx) + tunnel (Cloudflare).
+# Hanya kontainer microservice yang berjalan di STB; semuanya dibatasi memori dan CPU.
+services:
+  core-service:
+    build: ./core-service
+    container_name: jb-core
+    restart: unless-stopped
+    environment:
+      PB_ADMIN_EMAIL: ${PB_ADMIN_EMAIL}
+      PB_ADMIN_PASSWORD: ${PB_ADMIN_PASSWORD}
+    volumes:
+      - core_data:/pb_data
+    ports:
+      - "8091:8090" # dashboard admin, hanya untuk LAN (TIDAK lewat tunnel)
+    mem_limit: 256m
+    cpus: 0.5
+
+  gateway:
+    image: nginx:1.28-alpine
+    container_name: jb-gateway
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/gateway-init.sh"]
+    environment:
+      PARTNER_API_KEYS: ${PARTNER_API_KEYS:-}
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./gateway/gateway-init.sh:/gateway-init.sh:ro
+    ports:
+      - "80:80"
+      - "8080:80"
+    depends_on:
+      - core-service
+    mem_limit: 64m
+    cpus: 0.25
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: jb-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN}
+    depends_on:
+      - gateway
+    mem_limit: 64m
+    cpus: 0.25
+    # Tunnel baru aktif setelah token ada: jalankan `docker compose --profile tunnel up -d`
+    # atau tambahkan COMPOSE_PROFILES=tunnel di .env. Setelah tunnel jadi, profile boleh dihapus.
+    profiles: ["tunnel"]
+
+volumes:
+  core_data:

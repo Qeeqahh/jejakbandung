@@ -1,0 +1,42 @@
+### REST Client (VS Code). Ganti baseUrl/apiKey sesuai lingkungan.
+@baseUrl = http://192.168.1.103:8080/api
+@apiKey = GANTI_DENGAN_API_KEY
+
+### Cek gateway
+GET {{baseUrl}}/health
+
+### Daftar tempat (API key partner)
+GET {{baseUrl}}/places?perPage=5&sort=-skor_rating,-jumlah_ulasan
+X-API-Key: {{apiKey}}
+
+### Hidden Gem
+GET {{baseUrl}}/places?filter=(hidden_gem=true)
+X-API-Key: {{apiKey}}
+
+### Filter aktivitas ramah anak, budget <= 100000
+GET {{baseUrl}}/places?filter=(tipe='aktivitas' && ramah_anak=true && biaya_max<=100000)
+X-API-Key: {{apiKey}}
+
+### Login (akun demo)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "identity": "demo@jejakbandung.id", "password": "Demo12345" }
+
+###
+@token = {{login.response.body.token}}
+
+### Check-in (isi place dengan id tempat; koordinat harus dalam radius 200 m)
+POST {{baseUrl}}/checkins
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "place": "ID_TEMPAT", "lat": -6.9025, "lng": 107.6191 }
+
+### Tulis ulasan
+POST {{baseUrl}}/reviews
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "place": "ID_TEMPAT", "rating": 5, "komentar": "Bagus sekali", "cocok_untuk": "Keluarga", "biaya": 20000, "tips": "Datang pagi" }

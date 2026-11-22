@@ -1,0 +1,212 @@
+# JejakBandung: Microservice Tempat Wisata dan Oleh-oleh Kota Bandung
+
+Tugas Besar TST × PWAM (II3160 Teknologi Sistem Terintegrasi, II3140 Pengembangan Aplikasi Web & Mobile), tema **Tourism**.
+
+Kelompok `jejakbandung`:
+Indanna Halwah Raqiqah Masyhur (18224014), Rafeyfa Dea Putri Ramadhani (18224044).
+
+| | |
+|---|---|
+| URL layanan | `https://jejakbandung.stei.site/api` (kelas K02) |
+| Repositori | github.com/Qeeqahh/jejakbandung |
+| Dokumentasi API | `docs/openapi.yaml`, koleksi Postman di `postman/` |
+
+## 1. Ringkasan
+
+JejakBandung membantu wisatawan menemukan aktivitas dan oleh-oleh di Kota Bandung, membaca ulasan terstruktur yang tepercaya, dan (pada Tugas 3) menyusun itinerary otomatis. Repositori ini berisi **core-service** yang berjalan di STB: Katalog Tempat, Ulasan & Peringkat, dan check-in GPS, dengan autentikasi dan otorisasi.
+
+Cakupan wilayah dibatasi pada **Kota Bandung**. Koordinat tempat dan check-in di luar batas kota ditolak oleh server.
+
+## 2. Arsitektur
+
+```
+Aplikasi mobile / kelompok lain
+        |  HTTPS
+        v
+ Cloudflare Tunnel  (jejakbandung.stei.site, tanpa membuka port)
+        |
+        v
++----------------------------- STB (Docker) -----------------------------+
+|  tunnel (cloudflared) --> gateway (Nginx) --> core-service (PocketBase) |
+|                           - rate limit          - Katalog Tempat        |
+|                           - X-API-Key / JWT     - Ulasan & Peringkat    |
+|                           - hanya rute terdaftar- Check-in GPS          |
+|                                                 - Autentikasi (users)   |
+|                                                 - SQLite (volume)       |
++-------------------------------------------------------------------------+
+```
+
+| Kontainer | Peran | Batas |
+|---|---|---|
+| `core-service` | PocketBase + hook domain + migrasi skema dan data contoh | 256 MB, 0.5 CPU |
+| `gateway` | Nginx: rate limit, cek API key atau JWT, routing | 64 MB, 0.25 CPU |
+| `tunnel` | Cloudflare Tunnel ke `gateway:80` | 64 MB, 0.25 CPU |
+
+Semua kontainer memakai `restart: unless-stopped`. Rahasia (password admin, API key, token tunnel) hanya di `.env` dan tidak masuk repositori. Dashboard PocketBase hanya terbuka di LAN (`:8091`) dan tidak dilewatkan gateway atau tunnel.
+
+### Pemetaan ke model domain (Tugas 1)
+
+| Bounded context / subdomain | Implementasi |
+|---|---|
+| Katalog Tempat (supporting) | koleksi `places` |
+| Pencarian & Beranda (supporting) | parameter `filter` dan `sort` pada `GET /places` (Terpopuler, Hidden Gem, filter kebutuhan) |
+| Peringkat & Ulasan (core) | koleksi `reviews`, hook skor berbobot, badge Terverifikasi, Hidden Gem |
+| Check-in (core) | koleksi `checkins`, validasi jarak dan batas wilayah |
+| Autentikasi Pengguna (generic) | koleksi `users` (JWT) |
+| Itinerary Otomatis (core) | Tugas 3, di layanan integrasi di luar STB |
+
+### Logika domain (core)
+
+- **Skor rating** `skor_rating`: rata-rata berbobot kebaruan (ulasan separuh bobot tiap 180 hari), lalu digabung dengan rata-rata awal 3.5 berbobot 3 ulasan agar satu ulasan bintang 5 tidak langsung menjadi teratas.
+- **Hidden Gem**: rata-rata berbobot ≥ 4.5 dan `jumlah_ulasan` < 10.
+- **Terverifikasi**: ulasan mendapat `terverifikasi = true` bila pengulas check-in di tempat itu dalam 7 hari terakhir. Nilai ini ditentukan server; klien tidak bisa mengisinya.
+- **Check-in**: koordinat harus di Kota Bandung dan dalam radius 200 m dari titik tempat (haversine).
+- **Peristiwa UlasanDitambahkan**: setelah ulasan dibuat, diubah, atau dihapus, statistik tempat (`skor_rating`, `jumlah_ulasan`, `hidden_gem`) dihitung ulang.
+- Satu pengguna hanya boleh satu ulasan per tempat.
+
+Kode: `core-service/pb_hooks/lib.js` (logika murni, diuji dengan Node) dan `core-service/pb_hooks/jejakbandung.pb.js` (hook).
+
+## 3. Daftar endpoint
+
+Base URL: `https://jejakbandung.stei.site/api`. Kontrak lengkap di `docs/openapi.yaml`.
+
+| Metode | Path | Auth | Keterangan |
+|---|---|---|---|
+| GET | `/health` | tidak ada | Cek gateway |
+| GET | `/health/core` | tidak ada | Cek core-service |
+| POST | `/auth/register` | tidak ada | Daftar (`email`, `password`, `passwordConfirm`, `name`) |
+| POST | `/auth/login` | tidak ada | Login, mengembalikan `token` (JWT) |
+| POST | `/auth/refresh` | JWT | Perpanjang token |
+| PATCH | `/users/{id}` | JWT (akun sendiri) | Ubah profil, mis. `minat` untuk daftar Cocok Untukmu |
+| GET | `/places` | API key atau JWT | Daftar tempat dengan `filter`, `sort`, `page`, `perPage` |
+| GET | `/places/{id}` | API key atau JWT | Detail tempat |
+| GET | `/reviews` | API key atau JWT | Daftar ulasan, mis. `?filter=(place="ID")&expand=user` |
+| POST | `/reviews` | JWT | Tulis ulasan |
+| PATCH/DELETE | `/reviews/{id}` | JWT (pemilik) | Ubah/hapus ulasan sendiri |
+| POST | `/checkins` | JWT | Check-in GPS |
+| GET | `/checkins` | JWT | Riwayat check-in sendiri |
+
+Penulisan data tempat (POST/PATCH/DELETE `/places`) hanya untuk superuser dan tidak dibuka lewat API publik.
+
+### Otorisasi
+
+- **Pengguna aplikasi**: `Authorization: Bearer <token>` dari `/auth/login`.
+- **Kelompok lain** (server ke server): header `X-API-Key: <key>`, satu key per kelompok. Key dapat dicabut dengan menghapusnya dari `PARTNER_API_KEYS`.
+- Tanpa keduanya, rute terlindungi menjawab `401`. Batas pemanggilan 10 permintaan/detik per klien (burst 20), lebih dari itu `429`.
+
+## 4. Cara mendapat akses (untuk kelompok lain)
+
+1. Buka GitHub Issue di repositori ini dengan judul "Minta API key" dan sebutkan nama kelompok, atau hubungi kami lewat kanal kelas.
+2. Kami mengirim API key khusus kelompokmu dan satu akun uji: `demo@jejakbandung.id` (data uji).
+3. Uji dengan koleksi Postman di `postman/` atau `api.http`.
+4. Laporkan bug lewat GitHub Issue.
+
+Kesepakatan integrasi (endpoint yang dipakai, format data, batas pemanggilan, kontak) kami catat di README kedua kelompok.
+
+## 5. Contoh request
+
+```bash
+BASE=https://jejakbandung.stei.site/api
+KEY=<api-key-kelompokmu>
+
+# Cek gateway
+curl $BASE/health
+
+# Terpopuler (API key)
+curl -H "X-API-Key: $KEY" "$BASE/places?perPage=5&sort=-skor_rating,-jumlah_ulasan"
+
+# Hidden Gem
+curl -H "X-API-Key: $KEY" "$BASE/places?filter=(hidden_gem=true)"
+
+# Aktivitas ramah anak dengan budget maksimal 100000
+curl -H "X-API-Key: $KEY" -G "$BASE/places" \
+  --data-urlencode "filter=(tipe='aktivitas' && ramah_anak=true && biaya_max<=100000)"
+
+# Login lalu check-in dan ulasan (JWT)
+TOKEN=$(curl -s -X POST $BASE/auth/login -H 'Content-Type: application/json' \
+  -d '{"identity":"demo@jejakbandung.id","password":"Demo12345"}' | jq -r .token)
+
+curl -X POST $BASE/checkins -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"place":"<id-tempat>","lat":-6.9025,"lng":107.6191}'
+
+curl -X POST $BASE/reviews -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"place":"<id-tempat>","rating":5,"komentar":"Bagus sekali","cocok_untuk":"Keluarga","biaya":20000,"tips":"Datang pagi"}'
+```
+
+Contoh respons `GET /places?perPage=1` (dipersingkat):
+
+```json
+{ "page": 1, "perPage": 1, "totalItems": 14, "totalPages": 14,
+  "items": [ { "id": "abc123def456ghi", "nama": "Saung Angklung Udjo", "tipe": "aktivitas",
+    "kategori": "workshop-budaya", "lat": -6.8981, "lng": 107.6579, "skor_rating": 4.5,
+    "jumlah_ulasan": 10, "hidden_gem": false } ] }
+```
+
+## 6. Menjalankan dan men-deploy di STB
+
+Prasyarat: Docker dan Docker Compose di STB. Hanya kontainer microservice yang boleh berjalan di STB.
+
+```bash
+# di laptop: kirim proyek ke STB
+scp -r jejakbandung root@<ip-stb>:/root/
+
+# di STB
+cd /root/jejakbandung
+cp .env.example .env && nano .env     # isi PB_ADMIN_*, PARTNER_API_KEYS
+docker compose up -d --build
+docker compose ps
+docker stats --no-stream
+curl http://localhost:8080/api/health
+```
+
+Saat pertama dijalankan, core-service otomatis membuat skema, data contoh Kota Bandung (14 tempat dan ulasan contoh), serta akun `demo@jejakbandung.id`.
+
+### Cloudflare Tunnel (akses publik)
+
+1. Pesan nama `jejakbandung` di API Registry kelas.
+2. Di dashboard Cloudflare (akun kelas): Networks → Tunnels → Create a tunnel (Cloudflared), nama `k01-jejakbandung` atau `k02-jejakbandung`.
+3. Public Hostname: subdomain `jejakbandung`, domain `stei.site` (K02), Type HTTP, URL `gateway:80`.
+4. Salin token ke `.env` (`TUNNEL_TOKEN=...` dan `COMPOSE_PROFILES=tunnel`), lalu `docker compose up -d`.
+5. Cek `curl https://jejakbandung.stei.site/api/health`.
+
+### Operasional
+
+```bash
+docker compose logs -f gateway        # log gateway
+docker compose exec core-service sh   # shell core-service
+# backup database
+docker compose cp core-service:/pb_data ./backup-$(date +%F)
+```
+
+Jika berkas `.sh` terbawa akhiran baris Windows (CRLF) dan gateway gagal start: `sed -i 's/\r$//' gateway/gateway-init.sh`.
+
+## 7. Struktur repositori
+
+```
+docker-compose.yml        core-service, gateway, tunnel (mem_limit/cpus/restart)
+.env.example              contoh variabel (rahasia ada di .env, tidak di-commit)
+core-service/
+  Dockerfile, entrypoint.sh
+  pb_migrations/          skema (users, places, reviews, checkins) + data contoh
+  pb_hooks/               logika domain (lib.js) dan hook
+gateway/                  nginx.conf, gateway-init.sh
+docs/openapi.yaml         kontrak API
+postman/                  koleksi dan 3 environment (LAN, Cloudflare, lokal)
+api.http                  REST Client VS Code
+tests/                    lib.test.mjs (unit), smoke.mjs (end-to-end)
+```
+
+## 8. Pengujian
+
+```bash
+node tests/lib.test.mjs                                   # 6 uji unit logika domain
+BASE_URL=http://<host>/api API_KEY=<key> node tests/smoke.mjs   # 28 uji end-to-end
+```
+
+Cakupan uji end-to-end: akses (tanpa kredensial, key salah, key partner, JWT), registrasi dan login, Terpopuler, Hidden Gem, filter dan pencarian teks, larangan membuat tempat oleh pengguna biasa, check-in di luar Bandung dan terlalu jauh, ulasan (pemilik dari token, satu ulasan per tempat, rating 1 sampai 5), pembaruan statistik, badge Terverifikasi, dan penghapusan ulasan.
+
+## 9. Catatan dan batasan
+
+- Seluruh data tempat, harga, jam buka, dan koordinat bersifat **data contoh/perkiraan** untuk demo. Periksa ulang sebelum dipakai di luar tugas ini; perbaiki lewat dashboard PocketBase (`http://<ip-stb>:8091/_/`) bila titik koordinat meleset.
+- Tidak ada data pribadi asli; akun dan ulasan contoh hanya untuk uji.
+- Integrasi dengan kelompok lain dan Itinerary Otomatis (AI + API peta) adalah Tugas 3 dan berjalan di luar STB.

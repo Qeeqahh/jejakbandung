@@ -1,0 +1,214 @@
+openapi: 3.0.3
+info:
+  title: JejakBandung Service
+  version: 1.0.0
+  description: |
+    API tempat wisata dan oleh-oleh Kota Bandung, ulasan terstruktur, dan check-in GPS.
+    Cakupan wilayah: hanya Kota Bandung.
+    Daftar/filter memakai parameter PocketBase: `filter`, `sort`, `page`, `perPage`, `fields`.
+servers:
+  - url: https://jejakbandung.stei.site/api
+    description: Produksi (ganti .stei.site untuk kelas K02)
+  - url: http://192.168.1.103:8080/api
+    description: LAN STB (uji)
+components:
+  securitySchemes:
+    ApiKey: { type: apiKey, in: header, name: X-API-Key, description: "Untuk kelompok lain (server ke server)" }
+    BearerJWT: { type: http, scheme: bearer, bearerFormat: JWT, description: "Untuk pengguna aplikasi (hasil /auth/login)" }
+  schemas:
+    Place:
+      type: object
+      properties:
+        id: { type: string }
+        nama: { type: string }
+        tipe: { type: string, enum: [aktivitas, oleh-oleh] }
+        kategori: { type: string, enum: [alam, sejarah, kafe-foto, workshop-budaya, hiburan, makanan, kerajinan, fesyen] }
+        deskripsi: { type: string }
+        area: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+        biaya_min: { type: number }
+        biaya_max: { type: number }
+        durasi_menit: { type: number }
+        jam_buka: { type: string }
+        ramah_anak: { type: boolean }
+        ramah_lansia: { type: boolean }
+        ramah_turis: { type: boolean }
+        transport_umum: { type: boolean }
+        akses_transport: { type: string }
+        daya_tahan_hari: { type: number }
+        foto: { type: string }
+        skor_rating: { type: number, description: "Skor berbobot (rating, jumlah, kebaruan)" }
+        jumlah_ulasan: { type: integer }
+        hidden_gem: { type: boolean }
+    PlaceList:
+      type: object
+      properties:
+        page: { type: integer }
+        perPage: { type: integer }
+        totalItems: { type: integer }
+        totalPages: { type: integer }
+        items: { type: array, items: { $ref: "#/components/schemas/Place" } }
+    Review:
+      type: object
+      properties:
+        id: { type: string }
+        place: { type: string }
+        user: { type: string }
+        nama_pengulas: { type: string, description: Nama pengulas (disalin dari profil) }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        komentar: { type: string }
+        cocok_untuk: { type: string }
+        biaya: { type: number }
+        tips: { type: string }
+        terverifikasi: { type: boolean, description: "true bila pengulas check-in di tempat dalam 7 hari terakhir" }
+        created: { type: string }
+    ReviewInput:
+      type: object
+      required: [place, rating, komentar]
+      properties:
+        place: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        komentar: { type: string, minLength: 3 }
+        cocok_untuk: { type: string }
+        biaya: { type: number }
+        tips: { type: string }
+    CheckinInput:
+      type: object
+      required: [place, lat, lng]
+      properties:
+        place: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+    Error:
+      type: object
+      properties:
+        status: { type: integer }
+        message: { type: string }
+paths:
+  /health:
+    get:
+      summary: Cek gateway
+      responses: { "200": { description: '{"gateway":"ok"}' } }
+  /health/core:
+    get:
+      summary: Cek core-service
+      responses: { "200": { description: OK } }
+  /auth/register:
+    post:
+      summary: Daftar pengguna
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, passwordConfirm]
+              properties:
+                email: { type: string }
+                password: { type: string, minLength: 8 }
+                passwordConfirm: { type: string }
+                name: { type: string }
+      responses: { "200": { description: Pengguna dibuat }, "400": { description: Validasi gagal } }
+  /auth/login:
+    post:
+      summary: Login, mengembalikan JWT
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identity, password]
+              properties:
+                identity: { type: string, description: email }
+                password: { type: string }
+      responses: { "200": { description: "{ token, record }" }, "400": { description: Email atau password salah } }
+  /auth/refresh:
+    post:
+      summary: Perpanjang token
+      security: [{ BearerJWT: [] }]
+      responses: { "200": { description: Token baru } }
+  /users/{id}:
+    patch:
+      summary: Ubah profil sendiri (mis. minat)
+      security: [{ BearerJWT: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                minat: { type: array, items: { type: string, enum: [alam, sejarah, kafe-foto, workshop-budaya, hiburan, makanan, kerajinan, fesyen] } }
+      responses: { "200": { description: Profil diperbarui }, "404": { description: Bukan akun sendiri } }
+  /places:
+    get:
+      summary: Daftar tempat (filter, urut, halaman)
+      description: |
+        Contoh:
+        - Terpopuler: `?sort=-skor_rating,-jumlah_ulasan`
+        - Hidden Gem: `?filter=(hidden_gem=true)`
+        - Aktivitas ramah anak, budget ≤ 100000: `?filter=(tipe='aktivitas' && ramah_anak=true && biaya_max<=100000)`
+        - Oleh-oleh makanan: `?filter=(tipe='oleh-oleh' && kategori='makanan')`
+        - Cari teks: `?filter=(nama~'braga')`
+      security: [{ ApiKey: [] }, { BearerJWT: [] }]
+      parameters:
+        - { name: filter, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer } }
+        - { name: perPage, in: query, schema: { type: integer } }
+      responses:
+        "200": { description: Daftar tempat, content: { application/json: { schema: { $ref: "#/components/schemas/PlaceList" } } } }
+        "401": { description: Kredensial salah, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: Terlalu banyak permintaan }
+  /places/{id}:
+    get:
+      summary: Detail tempat
+      security: [{ ApiKey: [] }, { BearerJWT: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: Tempat, content: { application/json: { schema: { $ref: "#/components/schemas/Place" } } } }, "404": { description: Tidak ada } }
+  /reviews:
+    get:
+      summary: Daftar ulasan (filter per tempat)
+      description: 'Contoh: `?filter=(place="ID_TEMPAT")&sort=-created&expand=user`'
+      security: [{ ApiKey: [] }, { BearerJWT: [] }]
+      parameters:
+        - { name: filter, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string } }
+        - { name: expand, in: query, schema: { type: string } }
+      responses: { "200": { description: Daftar ulasan } }
+    post:
+      summary: Tulis ulasan (butuh login)
+      security: [{ BearerJWT: [] }]
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/ReviewInput" } } } }
+      responses:
+        "200": { description: Ulasan dibuat; `terverifikasi` diisi server, content: { application/json: { schema: { $ref: "#/components/schemas/Review" } } } }
+        "400": { description: Validasi gagal / sudah pernah mengulas tempat ini }
+  /reviews/{id}:
+    get:
+      summary: Detail ulasan
+      security: [{ ApiKey: [] }, { BearerJWT: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: Ulasan } }
+    patch:
+      summary: Ubah ulasan sendiri
+      security: [{ BearerJWT: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "200": { description: Ulasan diubah } }
+    delete:
+      summary: Hapus ulasan sendiri
+      security: [{ BearerJWT: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { "204": { description: Dihapus } }
+  /checkins:
+    get:
+      summary: Riwayat check-in milik sendiri
+      security: [{ BearerJWT: [] }]
+      responses: { "200": { description: Daftar check-in } }
+    post:
+      summary: Check-in GPS di tempat (radius 200 m, hanya Kota Bandung)
+      security: [{ BearerJWT: [] }]
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/CheckinInput" } } } }
+      responses:
+        "200": { description: Check-in tercatat beserta jarak_m }
+        "400": { description: Di luar Kota Bandung atau terlalu jauh dari tempat }
