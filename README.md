@@ -66,6 +66,23 @@ Semua kontainer memakai `restart: unless-stopped`. Rahasia (password admin, API 
 
 Kode: `core-service/pb_hooks/lib.js` (logika murni, diuji dengan Node) dan `core-service/pb_hooks/jejakbandung.pb.js` (hook).
 
+### Kategori tempat
+
+Satu tempat punya satu kategori, yaitu **alasan utama orang datang**. Sifat seperti "spot foto", "gratis", atau "ramah anak" bukan kategori; sifat disimpan di field boolean dan biaya.
+
+| Tipe | Kode | Masuk sini kalau… |
+|---|---|---|
+| aktivitas | `sejarah` | ingin melihat bangunan atau museum bersejarah |
+| aktivitas | `alam` | ingin ruang terbuka, hijau, taman kota |
+| aktivitas | `seni-budaya` | menonton pertunjukan, melihat karya seni, ikut workshop |
+| aktivitas | `hiburan` | wahana atau rekreasi berbayar, mal |
+| aktivitas | `kuliner` | makan atau nongkrong di tempat |
+| oleh-oleh | `makanan` | makanan untuk dibawa pulang |
+| oleh-oleh | `fesyen` | pakaian, kain, sepatu, batik |
+| oleh-oleh | `kerajinan` | barang buatan tangan selain pakaian |
+
+Kode `kafe-foto` dan `workshop-budaya` diganti `kuliner` dan `seni-budaya` lewat migrasi `1796000000` agar kode sama dengan artinya.
+
 ## 3. Daftar endpoint
 
 Base URL: `https://jejakbandung.stei.site/api`. Kontrak lengkap di `docs/openapi.yaml`, dan bisa dicoba langsung lewat Swagger UI di `https://jejakbandung.stei.site/api/docs` (tombol **Authorize** untuk mengisi `X-API-Key` atau token JWT).
@@ -138,9 +155,9 @@ curl -X POST $BASE/reviews -H "Authorization: Bearer $TOKEN" -H 'Content-Type: a
 Contoh respons `GET /places?perPage=1` (dipersingkat):
 
 ```json
-{ "page": 1, "perPage": 1, "totalItems": 14, "totalPages": 14,
+{ "page": 1, "perPage": 1, "totalItems": 26, "totalPages": 26,
   "items": [ { "id": "abc123def456ghi", "nama": "Saung Angklung Udjo", "tipe": "aktivitas",
-    "kategori": "workshop-budaya", "lat": -6.8981, "lng": 107.6579, "skor_rating": 4.5,
+    "kategori": "seni-budaya", "lat": -6.8981, "lng": 107.6579, "skor_rating": 4.5,
     "jumlah_ulasan": 10, "hidden_gem": false } ] }
 ```
 
@@ -161,7 +178,17 @@ docker stats --no-stream
 curl http://localhost:8080/api/health
 ```
 
-Saat pertama dijalankan, core-service otomatis membuat skema, data contoh Kota Bandung (14 tempat dan ulasan contoh), serta akun `demo@jejakbandung.id`.
+Saat pertama dijalankan, core-service otomatis membuat skema, data contoh Kota Bandung (26 tempat dan ulasan contoh), serta akun `demo@jejakbandung.id`.
+
+### Memperbarui STB setelah ada migrasi baru
+
+Berkas migrasi dimasukkan ke image, jadi wajib `--build`. Migrasi yang sudah pernah jalan tidak diulang; data lama di volume `core_data` tetap aman.
+
+```bash
+docker compose cp core-service:/pb_data ./backup-$(date +%F)   # backup dulu
+docker compose up -d --build core-service
+docker compose logs --tail=30 core-service                     # harus tertulis Applied <nama migrasi>
+```
 
 ### Cloudflare Tunnel (akses publik)
 
@@ -211,4 +238,4 @@ Cakupan uji end-to-end: akses (tanpa kredensial, key salah, key partner, JWT), r
 
 - Seluruh data tempat, harga, jam buka, dan koordinat bersifat **data contoh/perkiraan** untuk demo. Periksa ulang sebelum dipakai di luar tugas ini; perbaiki lewat dashboard PocketBase (`http://<ip-stb>:8091/_/`) bila titik koordinat meleset.
 - Tidak ada data pribadi asli; akun dan ulasan contoh hanya untuk uji.
-- Integrasi dengan kelompok lain dan Itinerary Otomatis (AI + API peta) adalah Tugas 3 dan berjalan di luar STB.
+- Integrasi dengan kelompok lain dan Itinerary Otomatis (algoritma + OSRM) 
