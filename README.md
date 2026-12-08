@@ -9,7 +9,7 @@ Indanna Halwah Raqiqah Masyhur (18224014), Rafeyfa Dea Putri Ramadhani (18224044
 |---|---|
 | URL layanan | `https://jejakbandung.stei.site/api` (kelas K02) |
 | Repositori | github.com/Qeeqahh/jejakbandung |
-| Dokumentasi API | `docs/openapi.yaml`, koleksi Postman di `postman/` |
+| Dokumentasi API | Swagger UI: `https://jejakbandung.stei.site/api/docs` (dari `docs/openapi.yaml`), koleksi Postman di `postman/` |
 
 ## 1. Ringkasan
 
@@ -68,12 +68,14 @@ Kode: `core-service/pb_hooks/lib.js` (logika murni, diuji dengan Node) dan `core
 
 ## 3. Daftar endpoint
 
-Base URL: `https://jejakbandung.stei.site/api`. Kontrak lengkap di `docs/openapi.yaml`.
+Base URL: `https://jejakbandung.stei.site/api`. Kontrak lengkap di `docs/openapi.yaml`, dan bisa dicoba langsung lewat Swagger UI di `https://jejakbandung.stei.site/api/docs` (tombol **Authorize** untuk mengisi `X-API-Key` atau token JWT).
 
 | Metode | Path | Auth | Keterangan |
 |---|---|---|---|
 | GET | `/health` | tidak ada | Cek gateway |
 | GET | `/health/core` | tidak ada | Cek core-service |
+| GET | `/docs` | tidak ada | Dokumentasi interaktif (Swagger UI) |
+| GET | `/openapi.yaml` | tidak ada | Kontrak OpenAPI 3.0.3 |
 | POST | `/auth/register` | tidak ada | Daftar (`email`, `password`, `passwordConfirm`, `name`) |
 | POST | `/auth/login` | tidak ada | Login, mengembalikan `token` (JWT) |
 | POST | `/auth/refresh` | JWT | Perpanjang token |
@@ -98,7 +100,7 @@ Penulisan data tempat (POST/PATCH/DELETE `/places`) hanya untuk superuser dan ti
 
 1. Buka GitHub Issue di repositori ini dengan judul "Minta API key" dan sebutkan nama kelompok, atau hubungi kami lewat kanal kelas.
 2. Kami mengirim API key khusus kelompokmu dan satu akun uji: `demo@jejakbandung.id` (data uji).
-3. Uji dengan koleksi Postman di `postman/` atau `api.http`.
+3. Baca dan coba endpoint di `https://jejakbandung.stei.site/api/docs`, atau pakai koleksi Postman di `postman/` dan `api.http`.
 4. Laporkan bug lewat GitHub Issue.
 
 Kesepakatan integrasi (endpoint yang dipakai, format data, batas pemanggilan, kontak) kami catat di README kedua kelompok.
@@ -163,11 +165,11 @@ Saat pertama dijalankan, core-service otomatis membuat skema, data contoh Kota B
 
 ### Cloudflare Tunnel (akses publik)
 
-1. Pesan nama `jejakbandung` di API Registry kelas.
-2. Di dashboard Cloudflare (akun kelas): Networks → Tunnels → Create a tunnel (Cloudflared), nama `k01-jejakbandung` atau `k02-jejakbandung`.
-3. Public Hostname: subdomain `jejakbandung`, domain `stei.site` (K02), Type HTTP, URL `gateway:80`.
-4. Salin token ke `.env` (`TUNNEL_TOKEN=...` dan `COMPOSE_PROFILES=tunnel`), lalu `docker compose up -d`.
-5. Cek `curl https://jejakbandung.stei.site/api/health`.
+Tunnel `k02-jejakbandung` berjalan sebagai layanan `cloudflared` (systemd) di STB, bukan sebagai kontainer. Rute publik `jejakbandung.stei.site/api` diteruskan ke gateway di `localhost:80`, jadi tidak ada port yang dibuka di router.
+
+Layanan `tunnel` di `docker-compose.yml` tetap disediakan sebagai alternatif (profil `tunnel`): isi `TUNNEL_TOKEN` di `.env`, lalu jalankan `docker compose --profile tunnel up -d`.
+
+Cek dari mana saja: `curl https://jejakbandung.stei.site/api/health`.
 
 ### Operasional
 
