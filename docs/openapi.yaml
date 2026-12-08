@@ -8,9 +8,7 @@ info:
     Daftar/filter memakai parameter PocketBase: `filter`, `sort`, `page`, `perPage`, `fields`.
 servers:
   - url: https://jejakbandung.stei.site/api
-    description: Produksi (ganti .stei.site untuk kelas K02)
-  - url: http://192.168.1.103:8080/api
-    description: LAN STB (uji)
+    description: JejakBandung API (publik, lewat Cloudflare Tunnel)
 components:
   securitySchemes:
     ApiKey: { type: apiKey, in: header, name: X-API-Key, description: "Untuk kelompok lain (server ke server)" }
