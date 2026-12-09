@@ -83,6 +83,8 @@ Satu tempat punya satu kategori, yaitu **alasan utama orang datang**. Sifat sepe
 
 Kode `kafe-foto` dan `workshop-budaya` diganti `kuliner` dan `seni-budaya` lewat migrasi `1796000000` agar kode sama dengan artinya.
 
+**Foto tempat.** Foto acak dari picsum.photos diganti lewat migrasi `1797000000`. Sebelas tempat yang tampil di Beranda (Terpopuler, yaitu paling banyak diulas, dan Hidden Gem) memakai foto asli berlisensi bebas dari Wikimedia Commons. Pembuat dan lisensinya disimpan di `foto_kredit`, halaman sumbernya di `foto_sumber`, dan keduanya ditampilkan di halaman Detail aplikasi. Foto ditautkan dari server Wikimedia, tidak disalin ke STB. Tempat lain `foto`-nya kosong, dan aplikasi menampilkan ikon kategori.
+
 ## 3. Daftar endpoint
 
 Base URL: `https://jejakbandung.stei.site/api`. Kontrak lengkap di `docs/openapi.yaml`, dan bisa dicoba langsung lewat Swagger UI di `https://jejakbandung.stei.site/api/docs` (tombol **Authorize** untuk mengisi `X-API-Key` atau token JWT).
@@ -111,7 +113,9 @@ Penulisan data tempat (POST/PATCH/DELETE `/places`) hanya untuk superuser dan ti
 
 - **Pengguna aplikasi**: `Authorization: Bearer <token>` dari `/auth/login`.
 - **Kelompok lain** (server ke server): header `X-API-Key: <key>`, satu key per kelompok. Key dapat dicabut dengan menghapusnya dari `PARTNER_API_KEYS`.
-- Tanpa keduanya, rute terlindungi menjawab `401`. Batas pemanggilan 10 permintaan/detik per klien (burst 20), lebih dari itu `429`.
+- Gateway memeriksa **keaslian** JWT sebelum meneruskan permintaan: lewat subrequest internal `auth_request` ke `POST /api/collections/users/auth-refresh` di core-service. Token palsu atau kedaluwarsa dijawab `401`, jadi header `Bearer` sembarang tidak bisa menggantikan API key.
+- `/checkins` dan `/users/{id}` hanya menerima JWT valid; API key partner tidak cukup karena datanya milik pengguna login.
+- Tanpa kredensial yang valid, rute terlindungi menjawab `401`. Batas pemanggilan 10 permintaan/detik per klien (burst 20), lebih dari itu `429`.
 
 ## 4. Cara mendapat akses (untuk kelompok lain)
 
@@ -178,7 +182,7 @@ docker stats --no-stream
 curl http://localhost:8080/api/health
 ```
 
-Saat pertama dijalankan, core-service otomatis membuat skema, data contoh Kota Bandung (26 tempat dan ulasan contoh), serta akun `demo@jejakbandung.id`.
+Saat pertama dijalankan, core-service otomatis membuat skema, data contoh Kota Bandung (25 tempat dan ulasan contoh; Kebun Binatang Bandung dikeluarkan lewat migrasi `1797000100` karena tidak beroperasi sejak 2025), serta akun `demo@jejakbandung.id`.
 
 ### Memperbarui STB setelah ada migrasi baru
 
@@ -187,7 +191,14 @@ Berkas migrasi dimasukkan ke image, jadi wajib `--build`. Migrasi yang sudah per
 ```bash
 docker compose cp core-service:/pb_data ./backup-$(date +%F)   # backup dulu
 docker compose up -d --build core-service
-docker compose logs --tail=30 core-service                     # harus tertulis Applied <nama migrasi>
+docker compose logs --tail=30 core-service                     # harus ada "Server started", tanpa error
+```
+
+PocketBase tidak mencetak nama migrasi yang dijalankan, jadi hasilnya dicek dari data. Contoh untuk migrasi `1797000000` dan `1797000100` (hasil yang benar: `"totalItems":25`, `0`, `11`):
+
+```bash
+docker compose exec core-service wget -qO- "http://127.0.0.1:8090/api/collections/places/records?perPage=100&fields=nama,foto_kredit" > /tmp/places.json
+grep -o '"totalItems":[0-9]*' /tmp/places.json; grep -c "Kebun Binatang" /tmp/places.json; grep -o '"foto_kredit":"[^"]' /tmp/places.json | wc -l
 ```
 
 ### Cloudflare Tunnel (akses publik)
@@ -229,10 +240,10 @@ tests/                    lib.test.mjs (unit), smoke.mjs (end-to-end)
 
 ```bash
 node tests/lib.test.mjs                                   # 6 uji unit logika domain
-BASE_URL=http://<host>/api API_KEY=<key> node tests/smoke.mjs   # 28 uji end-to-end
+BASE_URL=http://<host>/api API_KEY=<key> node tests/smoke.mjs   # 32 uji end-to-end
 ```
 
-Cakupan uji end-to-end: akses (tanpa kredensial, key salah, key partner, JWT), registrasi dan login, Terpopuler, Hidden Gem, filter dan pencarian teks, larangan membuat tempat oleh pengguna biasa, check-in di luar Bandung dan terlalu jauh, ulasan (pemilik dari token, satu ulasan per tempat, rating 1 sampai 5), pembaruan statistik, badge Terverifikasi, dan penghapusan ulasan.
+Cakupan uji end-to-end: akses (tanpa kredensial, key salah, key partner, JWT, Bearer palsu, JWT bertanda tangan palsu, check-in dengan API key saja), registrasi dan login, Terpopuler, Hidden Gem, filter dan pencarian teks, larangan membuat tempat oleh pengguna biasa, check-in di luar Bandung dan terlalu jauh, ulasan (pemilik dari token, satu ulasan per tempat, rating 1 sampai 5), pembaruan statistik, badge Terverifikasi, dan penghapusan ulasan.
 
 ## 9. Catatan dan batasan
 

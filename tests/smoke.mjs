@@ -40,6 +40,18 @@ if (KEY) {
   check("GET /places dengan API key partner -> 200", r.status === 200 && r.data?.items?.length > 0);
 }
 
+// 1b. Token palsu tidak boleh menggantikan API key (gateway memeriksa keaslian JWT ke core)
+r = await call("GET", "/places", { token: "x" });
+check("GET /places dengan Bearer palsu -> 401", r.status === 401, `status ${r.status}`);
+
+r = await call("GET", "/reviews", { token: "x" });
+check("GET /reviews dengan Bearer palsu -> 401", r.status === 401, `status ${r.status}`);
+
+// Berbentuk JWT (tiga bagian base64) tetapi tanda tangannya palsu
+const fakeJwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImFhYWFhYWFhYWFhYWFhYSIsInR5cGUiOiJhdXRoIn0.tanda-tangan-palsu";
+r = await call("GET", "/places", { token: fakeJwt });
+check("GET /places dengan JWT bertanda tangan palsu -> 401", r.status === 401, `status ${r.status}`);
+
 // 2. Akun
 r = await call("POST", "/auth/register", { body: { email, password, passwordConfirm: password, name: "Akun Uji" } });
 check("POST /auth/register 200", r.status === 200, `status ${r.status}`);
@@ -59,6 +71,11 @@ r = await call("PATCH", `/users/${places_dummy_id()}`, { token, body: { minat: [
 check("Tidak boleh mengubah profil orang lain", r.status === 404 || r.status === 403, `status ${r.status}`);
 r = await call("PATCH", `/users/${uid}`, { key: KEY || "x", body: { minat: ["alam"] } });
 check("Ubah profil tanpa JWT -> 401", r.status === 401);
+
+if (KEY) {
+  r = await call("GET", "/checkins", { key: KEY });
+  check("Riwayat check-in dengan API key saja -> 401 (butuh JWT)", r.status === 401, `status ${r.status}`);
+}
 
 // 3. Katalog dan pencarian
 r = await call("GET", "/places?perPage=50&sort=-skor_rating,-jumlah_ulasan", { token });

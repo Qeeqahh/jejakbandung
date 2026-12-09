@@ -212,7 +212,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/places?filter=(tipe='aktivitas' && ramah_anak=true && biaya_max<=100000)",
+              "raw": "{{baseUrl}}/places?filter=(tipe='aktivitas' %26%26 ramah_anak=true %26%26 biaya_max<=100000)",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -222,23 +222,7 @@
               "query": [
                 {
                   "key": "filter",
-                  "value": "(tipe='aktivitas' "
-                },
-                {
-                  "key": "",
-                  "value": ""
-                },
-                {
-                  "key": " ramah_anak",
-                  "value": "true "
-                },
-                {
-                  "key": "",
-                  "value": ""
-                },
-                {
-                  "key": " biaya_max<",
-                  "value": "100000)"
+                  "value": "(tipe='aktivitas' %26%26 ramah_anak=true %26%26 biaya_max<=100000)"
                 }
               ]
             }
@@ -266,7 +250,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/places?filter=(tipe='oleh-oleh' && kategori='makanan')",
+              "raw": "{{baseUrl}}/places?filter=(tipe='oleh-oleh' %26%26 kategori='makanan')",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -276,15 +260,7 @@
               "query": [
                 {
                   "key": "filter",
-                  "value": "(tipe='oleh-oleh' "
-                },
-                {
-                  "key": "",
-                  "value": ""
-                },
-                {
-                  "key": " kategori",
-                  "value": "'makanan')"
+                  "value": "(tipe='oleh-oleh' %26%26 kategori='makanan')"
                 }
               ]
             }
