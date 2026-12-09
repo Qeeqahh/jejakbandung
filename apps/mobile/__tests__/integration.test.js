@@ -1,8 +1,8 @@
 // Uji layar untuk fitur integrasi (Tugas 3): seksi mitra di Detail Tempat dan Rencana Perjalanan.
 import React from 'react';
-import { Share } from 'react-native';
+import { Linking, Share } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { LearningSpotsSection, TransitSection } from '../src/components/PartnerSections';
 import PlanScreen from '../src/screens/PlanScreen';
 import PartnerService from '../src/services/PartnerService';
@@ -22,6 +22,34 @@ describe('LearningSpotsSection', () => {
     const { findByText, queryByTestId } = await render(<LearningSpotsSection place={PLACE} />);
     expect(await findByText('Gedung Merdeka')).toBeTruthy();
     expect(queryByTestId('lokacerita-source')).toBeNull();
+  });
+
+  test('kartu cerita: cerita tempat ini di atas, deskripsi, fakta menarik dengan sumber, dan sisa cerita', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const spot = (id, distanceM, o = {}) => ({
+      id, name: id, category: 'history', radiusM: 250, distanceM, description: `Deskripsi ${id}.`, funFact: '', funFactSourceUrl: '', ...o,
+    });
+    jest.spyOn(PartnerService, 'getNearbyLearningSpots').mockResolvedValue({
+      source: 'live',
+      items: [
+        spot('mkaa', 40, { funFact: 'Diresmikan 1980.', funFactSourceUrl: 'https://www.mkaa.kemlu.go.id/halaman/x' }),
+        spot('merdeka', 300, { category: 'culture' }),
+        spot('km0', 400), spot('lain', 900),
+      ],
+    });
+    const r = await render(<LearningSpotsSection place={PLACE} />);
+    expect(await r.findByTestId('story-here-mkaa')).toBeTruthy();
+    expect(r.queryByTestId('story-here-merdeka')).toBeNull();
+    expect(r.getByText('Deskripsi mkaa.')).toBeTruthy();
+    expect(r.getByText('Sejarah')).toBeTruthy(); // jarak tidak ditulis untuk cerita tempat ini
+    expect(r.getByText('Budaya · 300 m')).toBeTruthy();
+    expect(within(r.getByTestId('story-fact-mkaa')).getByText('Diresmikan 1980.')).toBeTruthy();
+    expect(r.queryByTestId('story-fact-merdeka')).toBeNull();
+    await fireEvent.press(r.getByTestId('story-source-mkaa'));
+    expect(openURL).toHaveBeenCalledWith('https://www.mkaa.kemlu.go.id/halaman/x');
+    expect(r.getByTestId('story-source-mkaa').props.children.join('')).toBe('Sumber: mkaa.kemlu.go.id');
+    expect(r.getAllByText(/dalam 250 m dari titik ini/).length).toBe(3); // maksimal 3 kartu
+    expect(r.getByTestId('lokacerita-more').props.children.join('')).toBe('1 cerita lain juga ada dalam 1 km.');
   });
 
   test('data contoh diberi label saat LokaCerita mati', async () => {
@@ -257,14 +285,15 @@ describe('PlanScreen', () => {
     const shareSpy = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
     const { getByTestId, findByTestId } = await render(<PlanScreen navigation={{ navigate: jest.fn() }} />);
     await fireEvent.press(getByTestId('orang-3'));
-    await fireEvent.changeText(getByTestId('plan-note'), 'bawa anak kecil');
     await fireEvent.press(getByTestId('btn-susun'));
     expect(await findByTestId('plan-group-total')).toBeTruthy();
-    expect(getByTestId('plan-note-view').props.children.join('')).toMatch(/bawa anak kecil/);
+    // Kolom catatan ada di bagian Simpan dan bagikan, setelah rencana tersusun.
+    expect(getByTestId('plan-note').props.placeholder).toMatch(/kumpul di gerbang ITB/);
+    await fireEvent.changeText(getByTestId('plan-note'), 'kumpul di gerbang ITB 08.30');
     await fireEvent.press(getByTestId('btn-share'));
     const msg = shareSpy.mock.calls[0][0].message;
     expect(msg).toMatch(/Rombongan: 3 orang/);
-    expect(msg).toMatch(/Catatan: bawa anak kecil/);
+    expect(msg).toMatch(/Catatan: kumpul di gerbang ITB 08\.30/);
     expect(msg).toMatch(/Rute Google Maps: https:\/\/www\.google\.com\/maps\/dir\//);
   });
 

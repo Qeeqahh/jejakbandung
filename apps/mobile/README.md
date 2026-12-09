@@ -12,9 +12,9 @@ Backend: repositori `jejakbandung` (microservice di STB, `https://jejakbandung.s
 | Login, Daftar | Form dengan validasi, pesan galat dari server |
 | Beranda | Tiga daftar: Terpopuler (paling banyak diulas, lalu skor), Cocok Untukmu (dari minat), Hidden Gem; tarik untuk memuat ulang |
 | Cari | Aktivitas Seru atau Oleh-oleh, pencarian teks bebas, filter budget, durasi, ramah anak/lansia/turis, transportasi umum, kategori, daya tahan |
-| Detail Tempat | Foto asli dengan kredit pembuat dan lisensi (Wikimedia Commons; tempat tanpa foto menampilkan ikon kategori), info biaya, durasi, jam buka, akses, ulasan terstruktur dengan badge Terverifikasi, check-in GPS, buka di Google Maps; halte Metro Jabar Trans terdekat dan bus berikutnya (TransitKu); titik cerita sejarah di sekitar (LokaCerita) |
+| Detail Tempat | Foto asli dengan kredit pembuat dan lisensi (Wikimedia Commons; tempat tanpa foto menampilkan ikon kategori), info biaya, durasi, jam buka, akses, ulasan terstruktur dengan badge Terverifikasi, check-in GPS, buka di Google Maps; halte Metro Jabar Trans terdekat dan bus berikutnya (TransitKu); cerita di sekitar dari LokaCerita (deskripsi, fakta menarik dengan tautan sumber, kategori Sejarah/Budaya; cerita tempat itu sendiri di urutan pertama) |
 | Tulis Ulasan | Form bintang, komentar, cocok untuk, biaya, tips (validasi) |
-| Rencana | Itinerary otomatis 1–3 hari dengan tempo santai (maks. 4 tempat per hari) dari budget, minat, titik awal posisi pengguna (GPS), kebutuhan rombongan (ramah anak/lansia), jumlah orang, dan catatan; memperhatikan jam buka; waktu tempuh OSRM, cerita LokaCerita, halte TransitKu, rute Google Maps; hapus tempat lalu rencana disusun ulang; simpan di HP dengan nama rencana; bagikan teks + tautan rute Google Maps per hari |
+| Rencana | Itinerary otomatis 1–3 hari dengan tempo santai (maks. 4 tempat per hari) dari budget, minat, titik awal posisi pengguna (GPS), kebutuhan rombongan (ramah anak/lansia), dan jumlah orang (pengali biaya); memperhatikan jam buka; waktu tempuh OSRM, cerita LokaCerita, halte TransitKu, rute Google Maps; hapus tempat lalu rencana disusun ulang; simpan di HP dengan nama rencana dan catatan untuk rombongan; bagikan teks + tautan rute Google Maps per hari |
 | Profil | Atur minat, riwayat check-in, keluar |
 
 Navigasi: stack (Login/Daftar, Detail, Tulis Ulasan) + bottom tab (Beranda, Cari, Rencana, Profil). Sesi disimpan di SecureStore dan diperpanjang otomatis saat aplikasi dibuka.
@@ -33,7 +33,7 @@ URL API dibaca dari `EXPO_PUBLIC_API_URL` (lihat `.env.example`); bawaan `https:
 
 | Layanan | Endpoint | Dipakai di |
 |---|---|---|
-| LokaCerita (kelompok lain) | `GET /locations?city=bandung` | Detail Tempat (titik cerita dalam 1 km), Rencana (badge cerita dalam 300 m) |
+| LokaCerita (kelompok lain) | `GET /locations?city=bandung` | Detail Tempat (maks. 3 cerita dalam 1 km: nama, kategori, deskripsi, fakta menarik dan sumbernya, radius cerita), Rencana (cerita dalam 300 m; "Cerita tempat ini" bila dalam radius titik). Tidak memengaruhi nilai itinerary |
 | TransitKu (kelompok lain) | `GET /stops/nearby`, `GET /stops/{id}/arrivals`, `GET /corridors` | Detail Tempat (halte dalam 800 m, perkiraan tiba, kepadatan, tarif), Rencana (halte terdekat tiap tempat) |
 | OSRM (API publik) | `GET /table/v1/driving/...` | Rencana (matriks waktu tempuh); bila gagal memakai perkiraan jarak garis lurus |
 
@@ -78,7 +78,7 @@ Ganti nama berkas hasil unduhan menjadi `Aplikasi_Release.apk`. Ikon dan splash 
 ## Pengujian
 
 ```bash
-npm test          # 120 uji Jest
+npm test          # 122 uji Jest
 npx expo export --platform android   # memastikan bundle terkompilasi
 ```
 
@@ -91,7 +91,7 @@ npx expo export --platform android   # memastikan bundle terkompilasi
 | `screens.test.js` | Login (validasi, sukses, gagal, server mati), Tulis Ulasan, PlaceCard, kredit foto dan ikon kategori, state view |
 | `itinerary.test.js` | jarak dan batas Bandung, itinerary: tanpa duplikat, batas 8 jam, budget, minat, jarak, oleh-oleh, deterministik, tautan rute |
 | `hours.test.js` | pembacaan teks jam buka, tempat tutup dilewati, menunggu buka, oleh-oleh penutup harus buka dan tetap terjangkau |
-| `PartnerService.test.js` | LokaCerita, TransitKu, OSRM: header key, data langsung, cache, data contoh, 401, 404, 429, timeout |
+| `PartnerService.test.js` | LokaCerita (termasuk deskripsi, fakta menarik, dan tautan sumber), TransitKu, OSRM: header key, data langsung, cache, data contoh, 401, 404, 429, timeout |
 | `labels.test.js` | label kategori baru, kode lama tetap terbaca, pilihan filter tanpa duplikat |
 | `integration.test.js` | seksi mitra di Detail Tempat dan layar Rencana (normal, mitra mati semua, katalog gagal, hapus tempat dan kembalikan, ramah anak dan keterangan biaya, jumlah orang dan catatan ikut dibagikan, simpan lalu buka lagi, hapus rencana tersimpan) |
 | `planShare.test.js` | jumlah orang, biaya rombongan, catatan, kebutuhan rombongan, teks bagikan dengan tautan Google Maps dan keterangan biaya, simpan dan baca SecureStore, data tersimpan rusak |

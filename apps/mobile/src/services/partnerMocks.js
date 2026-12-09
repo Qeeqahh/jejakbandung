@@ -1,17 +1,30 @@
 // Data contoh layanan mitra. Dipakai HANYA bila layanan mitra tidak terjangkau dan cache kosong,
 // dan selalu ditandai "data contoh" di layar. Bentuknya mengikuti kontrak API masing-masing mitra:
-// - LokaCerita: respons GET /api/v1/locations?city=bandung (diuji 8 Des 2026)
+// - LokaCerita: respons GET /api/v1/locations?city=bandung (diperbarui 9 Des 2026: deskripsi, fakta menarik, sumber; semua lokasi kini punya fakta menarik)
 // - TransitKu: contoh di openapi.yaml TransitKu v1.1.0 (/stops/nearby, /stops/{id}/arrivals, /corridors)
 
 export const MOCK_LOKACERITA_LOCATIONS = {
   items: [
     {
       id: 'gedung-merdeka', cityId: 'bandung', nameId: 'Gedung Merdeka', nameEn: 'Merdeka Building',
-      address: 'Jl. Asia Afrika No. 65, Bandung', category: 'history', latitude: -6.92114, longitude: 107.60922, radiusM: 100,
+      descriptionId: 'Dahulu dikenal sebagai Gedung Concordia, bangunan di Jalan Asia Afrika ini kini menyimpan dokumentasi pertemuan bersejarah melalui museum di dalamnya.',
+      funFactId: 'Pada masa pendudukan Jepang, bangunan utama pernah bernama Dai Toa Kaikan dan digunakan sebagai pusat kebudayaan.',
+      funFactSourceUrl: 'https://mkaa.kemlu.go.id/halaman/Gedung-Merdeka',
+      address: 'Jl. Asia Afrika No. 65, Bandung', category: 'history', latitude: -6.92114, longitude: 107.60922, radiusM: 250,
+    },
+    {
+      id: 'museum-konferensi-asia-afrika', cityId: 'bandung', nameId: 'Museum Konferensi Asia Afrika', nameEn: 'Museum of the Asian-African Conference',
+      descriptionId: 'Museum di kompleks Gedung Merdeka yang mendokumentasikan Konferensi Asia Afrika dan pertemuan para delegasinya.',
+      funFactId: 'Museum ini diresmikan pada 1980, bertepatan dengan peringatan 25 tahun Konferensi Asia Afrika.',
+      funFactSourceUrl: 'https://mkaa.kemlu.go.id/halaman/Gedung-Merdeka',
+      address: 'Jl. Asia Afrika No. 65, Bandung', category: 'history', latitude: -6.92107, longitude: 107.60956, radiusM: 250,
     },
     {
       id: 'km-0', cityId: 'bandung', nameId: 'Titik Nol Kilometer', nameEn: 'Kilometer Zero',
-      address: 'Jl. Asia Afrika, Bandung', category: 'history', latitude: -6.921381534111622, longitude: 107.61117211799434, radiusM: 100,
+      descriptionId: 'Tugu kecil di Jalan Asia Afrika ini mengingatkan pengunjung bagaimana jaringan jalan awal abad ke-19 ikut membentuk perkembangan Bandung.',
+      funFactId: 'Di dekat tugu nol kilometer ada monumen mesin penggilas jalan uap yang dikenal sebagai stoomwals.',
+      funFactSourceUrl: 'https://www.jpnn.com/news/titik-nol-kilometer-bandung-ada-kisah-kekejaman-di-sana?page=2',
+      address: 'Jl. Asia Afrika, Bandung', category: 'history', latitude: -6.921381534111622, longitude: 107.61117211799434, radiusM: 250,
     },
   ],
 };

@@ -78,9 +78,15 @@ export async function partnerGet(providerId, path, { query, mockFn, timeoutMs = 
 }
 
 // ---------------- LokaCerita ----------------
+// Teks dari LokaCerita dipakai apa adanya (bahasa Indonesia). Field kosong/null menjadi '' agar mudah disembunyikan;
+// tautan sumber hanya diterima bila berupa http(s).
+const text = (v) => (typeof v === 'string' ? v.trim() : '');
 const toSpot = (l) => ({
   id: l.id, name: l.nameId || l.nameEn || l.id, nameEn: l.nameEn, address: l.address, category: l.category,
   lat: Number(l.latitude), lng: Number(l.longitude), radiusM: Number(l.radiusM) || 100,
+  description: text(l.descriptionId),
+  funFact: text(l.funFactId),
+  funFactSourceUrl: /^https?:\/\//i.test(text(l.funFactSourceUrl)) ? text(l.funFactSourceUrl) : '',
 });
 
 export async function getLearningSpots(city = 'bandung') {

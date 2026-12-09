@@ -338,9 +338,6 @@ export default function PlanScreen({ navigation }) {
             <Chip key={n} label={`${n} orang`} selected={orang === n} onPress={() => setOrang(n)} testID={`orang-${n}`} />
           ))}
         </Group>
-        <Field label="Catatan (opsional)" value={catatan} onChangeText={(v) => setCatatan(v.slice(0, MAX_CATATAN))}
-          placeholder="Mis. bawa anak kecil, pulang sebelum magrib" counter={`${catatan.length}/${MAX_CATATAN}`}
-          hint="Disimpan dan ikut dibagikan bersama rencana." style={{ marginTop: 20, marginBottom: 0 }} testID="plan-note" />
         {excluded.length ? (
           <View style={styles.excluded} testID="excluded-info">
             <T variant="small" color="ink2" style={{ flex: 1 }}>{excluded.length} tempat dihapus dari rencana.</T>
@@ -411,9 +408,6 @@ export default function PlanScreen({ navigation }) {
                 Hanya tempat {ramahLabel(state.ramah)}.
               </T>
             ) : null}
-            {cleanCatatan(catatan) ? (
-              <T variant="small" color="ink2" style={{ marginTop: spacing.xs }} testID="plan-note-view">Catatan: {cleanCatatan(catatan)}</T>
-            ) : null}
 
             {state.plan.days.map((d) => {
               const url = directionsUrl(state.start, d.stops);
@@ -453,7 +447,9 @@ export default function PlanScreen({ navigation }) {
                           {ex.spot ? (
                             <View style={styles.extra}>
                               <Ionicons name="book-outline" size={14} color={colors.ink3} style={styles.extraIcon} />
-                              <T variant="small" color="ink2" style={{ flex: 1 }}>Cerita di dekatnya: {ex.spot.name}, {formatJarak(ex.spot.distanceM)}</T>
+                              <T variant="small" color="ink2" style={{ flex: 1 }}>{ex.spot.distanceM <= ex.spot.radiusM
+                                  ? `Cerita tempat ini: ${ex.spot.name}`
+                                  : `Cerita di dekatnya: ${ex.spot.name}, ${formatJarak(ex.spot.distanceM)}`}</T>
                             </View>
                           ) : null}
                           {ex.halte ? (
@@ -491,6 +487,12 @@ export default function PlanScreen({ navigation }) {
                 </View>
               );
             })}
+            {/* Simpan dan bagikan: catatan ditaruh di sini karena isinya untuk teman serombongan,
+                bukan masukan penyusun (tidak memengaruhi pilihan tempat). */}
+            <SectionTitle style={{ marginTop: spacing.xl }}>Simpan dan bagikan</SectionTitle>
+            <Field label="Catatan untuk rombongan (opsional)" value={catatan} onChangeText={(v) => setCatatan(v.slice(0, MAX_CATATAN))}
+              placeholder="Mis. kumpul di gerbang ITB 08.30, bawa payung" counter={`${catatan.length}/${MAX_CATATAN}`}
+              hint="Ikut tersimpan dan dibagikan. Tidak mengubah pilihan tempat." style={{ marginBottom: 0 }} testID="plan-note" />
             {saveMsg ? <InlineAlert tone={saveMsg.tone} style={{ marginTop: 16 }} testID="save-msg">{saveMsg.text}</InlineAlert> : null}
             {!fromSaved ? (
               <>

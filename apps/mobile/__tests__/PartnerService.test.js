@@ -34,6 +34,16 @@ describe('LokaCerita', () => {
     expect(r.items[0]).toMatchObject({ id: 'gedung-merdeka', name: 'Gedung Merdeka', lat: -6.92114 });
   });
 
+  test('deskripsi, fakta menarik, dan sumbernya ikut dibaca; tautan non-http dibuang', async () => {
+    fetch.mockResolvedValue(ok({ items: [
+      { ...LOCS.items[0], descriptionId: ' Dahulu Gedung Concordia. ', funFactId: 'Diresmikan 1980.', funFactSourceUrl: 'https://mkaa.kemlu.go.id/x' },
+      { ...LOCS.items[1], descriptionId: null, funFactId: null, funFactSourceUrl: 'javascript:alert(1)' },
+    ] }));
+    const r = await PartnerService.getLearningSpots();
+    expect(r.items[0]).toMatchObject({ description: 'Dahulu Gedung Concordia.', funFact: 'Diresmikan 1980.', funFactSourceUrl: 'https://mkaa.kemlu.go.id/x' });
+    expect(r.items[1]).toMatchObject({ description: '', funFact: '', funFactSourceUrl: '' });
+  });
+
   test('titik belajar terdekat difilter radius dan diurutkan dari yang terdekat', async () => {
     fetch.mockResolvedValue(ok(LOCS));
     const near = await PartnerService.getNearbyLearningSpots(MUSEUM_KAA, 1000);

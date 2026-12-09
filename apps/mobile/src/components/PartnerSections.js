@@ -3,7 +3,7 @@
 // - TransitSection: halte Metro Jabar Trans terdekat dan bus berikutnya dari TransitKu
 // Setiap seksi memuat sendiri dan punya kondisi memuat, galat, kosong, data tersimpan, dan data contoh.
 import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Button from './Button';
 import T from './T';
@@ -61,33 +61,63 @@ function usePartner(loader, deps) {
   return [state, load];
 }
 
+// Kategori LokaCerita (kode bahasa Inggris) ke label Indonesia; kode lain ditampilkan apa adanya.
+const STORY_CATEGORY = { history: 'Sejarah', culture: 'Budaya' };
+const MAX_STORIES = 3;
+const sourceHost = (url) => url.replace(/^https?:\/\//i, '').split('/')[0].replace(/^www\./i, '');
+
 export function LearningSpotsSection({ place }) {
   const [s, reload] = usePartner(() => PartnerService.getNearbyLearningSpots(place, 1000), [place.id]);
-  const items = (s.data && s.data.items) || [];
+  const all = (s.data && s.data.items) || [];
+  const items = all.slice(0, MAX_STORIES); // sudah urut dari yang terdekat
   return (
     <View testID="section-lokacerita">
       <SectionTitle style={{ marginTop: 32 }} action={<T variant="small" color="ink3">dari LokaCerita</T>}>
-        Cerita sejarah di sekitar
+        Cerita di sekitar
       </SectionTitle>
-      {s.status === 'loading' ? <T variant="small" color="ink3">Memuat titik belajar...</T> : null}
+      {s.status === 'loading' ? <T variant="small" color="ink3">Memuat cerita di sekitar...</T> : null}
       {s.status === 'error' ? <PartnerError message={s.message} onRetry={reload} testID="lokacerita-error" /> : null}
       {s.status === 'ok' ? (
         <>
           <SourceNote source={s.source} provider="LokaCerita" testID="lokacerita-source" />
           {items.length ? (
-            items.map((it) => (
-              <View key={it.id} style={styles.card}>
-                <Ionicons name="book-outline" size={18} color={colors.brand} style={{ marginRight: 12, marginTop: 2 }} />
-                <View style={{ flex: 1 }}>
-                  <T variant="subhead" style={{ fontSize: 15 }}>{it.name}</T>
-                  <T variant="small" color="ink2">{[it.address, formatJarak(it.distanceM)].filter(Boolean).join(' · ')}</T>
-                  <T variant="small" color="ink3" style={{ marginTop: 4 }}>Buka aplikasi LokaCerita di lokasi untuk membaca kisah dan mengerjakan kuisnya.</T>
+            items.map((it) => {
+              // Titik cerita yang radiusnya mencakup tempat ini dianggap cerita tempat ini sendiri.
+              const here = it.distanceM <= it.radiusM;
+              const meta = [STORY_CATEGORY[it.category] || it.category, here ? null : formatJarak(it.distanceM)].filter(Boolean).join(' · ');
+              return (
+                <View key={it.id} style={styles.card} testID={`story-${it.id}`}>
+                  <Ionicons name="book-outline" size={18} color={colors.brand} style={{ marginRight: 12, marginTop: 2 }} />
+                  <View style={{ flex: 1 }}>
+                    {here ? <T variant="label" style={{ marginBottom: 2 }} testID={`story-here-${it.id}`}>Cerita tempat ini</T> : null}
+                    <T variant="subhead" style={{ fontSize: 15 }}>{it.name}</T>
+                    {meta ? <T variant="small" color="ink3">{meta}</T> : null}
+                    {it.description ? <T variant="small" color="ink2" style={{ marginTop: 6 }}>{it.description}</T> : null}
+                    {it.funFact ? (
+                      <View style={styles.fact} testID={`story-fact-${it.id}`}>
+                        <T variant="label" style={{ marginBottom: 2 }}>Tahukah kamu?</T>
+                        <T variant="small" color="ink">{it.funFact}</T>
+                        {it.funFactSourceUrl ? (
+                          <T variant="small" color="ink2" style={styles.link} accessibilityRole="link"
+                            onPress={() => Linking.openURL(it.funFactSourceUrl)} testID={`story-source-${it.id}`}>
+                            Sumber: {sourceHost(it.funFactSourceUrl)}
+                          </T>
+                        ) : null}
+                      </View>
+                    ) : null}
+                    <T variant="small" color="ink3" style={{ marginTop: 6 }}>
+                      Kisah lengkap dan kuisnya terbuka di aplikasi LokaCerita saat kamu berada dalam {formatJarak(it.radiusM)} dari titik ini.
+                    </T>
+                  </View>
                 </View>
-              </View>
-            ))
+              );
+            })
           ) : (
-            <T variant="body" color="ink2" testID="lokacerita-empty">Belum ada titik belajar LokaCerita dalam 1 km dari tempat ini.</T>
+            <T variant="body" color="ink2" testID="lokacerita-empty">Belum ada cerita LokaCerita dalam 1 km dari tempat ini.</T>
           )}
+          {all.length > items.length ? (
+            <T variant="small" color="ink3" testID="lokacerita-more">{all.length - items.length} cerita lain juga ada dalam 1 km.</T>
+          ) : null}
         </>
       ) : null}
     </View>
@@ -174,5 +204,7 @@ const styles = StyleSheet.create({
   note: { flexDirection: 'row', alignItems: 'flex-start', backgroundColor: colors.warnBg, borderRadius: radius.sm, padding: 10, marginBottom: 8 },
   err: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.sunken, borderRadius: radius.sm, paddingLeft: 12, paddingVertical: 4 },
   arrival: { flexDirection: 'row', alignItems: 'center', paddingVertical: 3 },
+  fact: { backgroundColor: colors.sunken, borderRadius: radius.sm, padding: 10, marginTop: 8 },
+  link: { marginTop: 4, textDecorationLine: 'underline' },
   dot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
 });
