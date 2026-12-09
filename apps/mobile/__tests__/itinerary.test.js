@@ -82,6 +82,16 @@ describe('buildItinerary', () => {
     expect(last.reasons[0]).toBe('Oleh-oleh sebelum pulang');
   });
 
+  test('maxStops membatasi tempat per hari, slot terakhir untuk oleh-oleh', () => {
+    const places = [...Array.from({ length: 8 }, (_, i) => P(`a${i}`, { durasi_menit: 30 })), P('oleh', { tipe: 'oleh-oleh', durasi_menit: 30 })];
+    const plan = buildItinerary(places, { start: START, days: 1, travelMin: tenMin, maxStops: 4 });
+    const ids = plan.days[0].stops.map((s) => s.place.id);
+    expect(ids.length).toBe(4);
+    expect(ids[3]).toBe('oleh');
+    const free = buildItinerary(places, { start: START, days: 1, travelMin: tenMin });
+    expect(free.days[0].stops.length).toBeGreaterThan(4); // tanpa maxStops: perilaku lama
+  });
+
   test('tanpa kandidat yang cocok menghasilkan hari kosong, bukan galat', () => {
     const plan = buildItinerary([P('mahal', { biaya_min: 999999 })], { days: 1, budget: 0, start: START, travelMin: tenMin });
     expect(plan.days[0].stops).toHaveLength(0);

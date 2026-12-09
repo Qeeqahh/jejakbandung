@@ -58,7 +58,8 @@ export function formatJam(minutesOfDay) {
  * @param {Object} o
  *   days: jumlah hari (1-3), budget: batas biaya per orang (null = tanpa batas), minat: slug kategori,
  *   start: { id, lat, lng }, travelMin(a, b): menit tempuh antar titik { id, lat, lng } (default perkiraan jarak),
- *   dayMinutes: menit jalan-jalan per hari
+ *   dayMinutes: menit jalan-jalan per hari,
+ *   maxStops: batas tempat per hari, termasuk toko oleh-oleh penutup (default tanpa batas)
  * @returns {{ days: Array, totalCost: number, leftover: number }}
  */
 export function buildItinerary(places, o = {}) {
@@ -67,6 +68,8 @@ export function buildItinerary(places, o = {}) {
   const start = o.start;
   const travel = o.travelMin || estimateTravelMin;
   const dayMinutes = num(o.dayMinutes, DAY_MINUTES);
+  // Batas tempat per hari. Tanpa nilai: tidak dibatasi (perilaku lama, hanya dibatasi waktu dan budget).
+  const maxStops = Number.isFinite(Number(o.maxStops)) && Number(o.maxStops) > 0 ? Math.floor(Number(o.maxStops)) : Infinity;
   let budgetLeft = o.budget === null || o.budget === undefined ? Infinity : num(o.budget);
 
   const valid = (places || []).filter((p) => p && p.id && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)));
@@ -100,6 +103,8 @@ export function buildItinerary(places, o = {}) {
       // Hari terakhir: tempat berikutnya hanya dipilih bila setelahnya masih ada toko oleh-oleh yang
       // terjangkau dan buka. Bila sejak awal tidak ada yang terjangkau, syarat ini tidak berlaku.
       const keepOleh = lastDay && !!olehFrom(here, clock, budgetLeft);
+      // Satu slot disisakan untuk toko oleh-oleh bila nanti masih ada yang terjangkau.
+      if (stops.length + (keepOleh ? 1 : 0) >= maxStops) break;
       pool.forEach((p) => {
         if (used.has(p.id)) return;
         const cost = num(p.biaya_min);
@@ -126,7 +131,7 @@ export function buildItinerary(places, o = {}) {
       fromStart = false;
     }
 
-    if (lastDay && oleh.length) {
+    if (lastDay && oleh.length && stops.length < maxStops) {
       const pick = olehFrom(here, clock, budgetLeft);
       if (pick) {
         const { dur } = pick;
