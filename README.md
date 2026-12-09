@@ -83,7 +83,7 @@ Satu tempat punya satu kategori, yaitu **alasan utama orang datang**. Sifat sepe
 
 Kode `kafe-foto` dan `workshop-budaya` diganti `kuliner` dan `seni-budaya` lewat migrasi `1796000000` agar kode sama dengan artinya.
 
-**Foto tempat.** Foto acak dari picsum.photos diganti lewat migrasi `1797000000`. Sebelas tempat yang tampil di Beranda (Terpopuler, yaitu paling banyak diulas, dan Hidden Gem) memakai foto asli berlisensi bebas dari Wikimedia Commons. Pembuat dan lisensinya disimpan di `foto_kredit`, halaman sumbernya di `foto_sumber`, dan keduanya ditampilkan di halaman Detail aplikasi. Foto ditautkan dari server Wikimedia, tidak disalin ke STB. Tempat lain `foto`-nya kosong, dan aplikasi menampilkan ikon kategori.
+**Foto tempat.** Foto acak dari picsum.photos diganti lewat migrasi `1797000000`. Sebelas tempat yang tampil di Beranda (ditambah Kampus ITB Ganesha lewat migrasi `1797000200`) (Terpopuler, yaitu paling banyak diulas, dan Hidden Gem) memakai foto asli berlisensi bebas dari Wikimedia Commons. Pembuat dan lisensinya disimpan di `foto_kredit`, halaman sumbernya di `foto_sumber`, dan keduanya ditampilkan di halaman Detail aplikasi. Foto ditautkan dari server Wikimedia, tidak disalin ke STB. Tempat lain `foto`-nya kosong, dan aplikasi menampilkan ikon kategori.
 
 ## 3. Daftar endpoint
 
@@ -161,7 +161,7 @@ Contoh respons `GET /places?perPage=1` (dipersingkat):
 ```json
 { "page": 1, "perPage": 1, "totalItems": 26, "totalPages": 26,
   "items": [ { "id": "abc123def456ghi", "nama": "Saung Angklung Udjo", "tipe": "aktivitas",
-    "kategori": "seni-budaya", "lat": -6.8981, "lng": 107.6579, "skor_rating": 4.5,
+    "kategori": "seni-budaya", "lat": -6.89827, "lng": 107.6553, "skor_rating": 4.5,
     "jumlah_ulasan": 10, "hidden_gem": false } ] }
 ```
 
@@ -182,7 +182,7 @@ docker stats --no-stream
 curl http://localhost:8080/api/health
 ```
 
-Saat pertama dijalankan, core-service otomatis membuat skema, data contoh Kota Bandung (25 tempat dan ulasan contoh; Kebun Binatang Bandung dikeluarkan lewat migrasi `1797000100` karena tidak beroperasi sejak 2025), serta akun `demo@jejakbandung.id`.
+Saat pertama dijalankan, core-service otomatis membuat skema, data contoh Kota Bandung (26 tempat dan ulasan contoh; Kebun Binatang Bandung dikeluarkan lewat migrasi `1797000100` karena tidak beroperasi sejak 2025; Kampus ITB Ganesha ditambahkan lewat `1797000200`; koordinat empat tempat seed awal diperbaiki dari OpenStreetMap lewat `1797000300`), serta akun `demo@jejakbandung.id`.
 
 ### Memperbarui STB setelah ada migrasi baru
 
@@ -199,6 +199,13 @@ PocketBase tidak mencetak nama migrasi yang dijalankan, jadi hasilnya dicek dari
 ```bash
 docker compose exec core-service wget -qO- "http://127.0.0.1:8090/api/collections/places/records?perPage=100&fields=nama,foto_kredit" > /tmp/places.json
 grep -o '"totalItems":[0-9]*' /tmp/places.json; grep -c "Kebun Binatang" /tmp/places.json; grep -o '"foto_kredit":"[^"]' /tmp/places.json | wc -l
+```
+
+Untuk migrasi `1797000200` (ITB) dan `1797000300` (koordinat), hasil yang benar: `"totalItems":26`, `1`, dan `1`:
+
+```bash
+docker compose exec core-service wget -qO- "http://127.0.0.1:8090/api/collections/places/records?perPage=100&fields=nama,lat" > /tmp/places.json
+grep -o '"totalItems":[0-9]*' /tmp/places.json; grep -c "Kampus ITB Ganesha" /tmp/places.json; grep -c '"lat":-6.89382' /tmp/places.json
 ```
 
 ### Cloudflare Tunnel (akses publik)
