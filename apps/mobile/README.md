@@ -14,7 +14,7 @@ Backend: repositori `jejakbandung` (microservice di STB, `https://jejakbandung.s
 | Cari | Aktivitas Seru atau Oleh-oleh, pencarian teks bebas, filter budget, durasi, ramah anak/lansia/turis, transportasi umum, kategori, daya tahan |
 | Detail Tempat | Foto asli dengan kredit pembuat dan lisensi (Wikimedia Commons; tempat tanpa foto menampilkan ikon kategori), info biaya, durasi, jam buka, akses, ulasan terstruktur dengan badge Terverifikasi, check-in GPS, buka di Google Maps; halte Metro Jabar Trans terdekat dan bus berikutnya (TransitKu); titik cerita sejarah di sekitar (LokaCerita) |
 | Tulis Ulasan | Form bintang, komentar, cocok untuk, biaya, tips (validasi) |
-| Rencana | Itinerary otomatis 1–3 hari dari budget, minat, titik awal (pusat kota atau GPS), kebutuhan rombongan (ramah anak/lansia), jumlah orang, dan catatan; memperhatikan jam buka; waktu tempuh OSRM, cerita LokaCerita, halte TransitKu, rute Google Maps; hapus tempat lalu rencana disusun ulang; simpan di HP; bagikan teks + tautan rute Google Maps per hari |
+| Rencana | Itinerary otomatis 1–3 hari dengan tempo santai (maks. 4 tempat per hari) dari budget, minat, titik awal posisi pengguna (GPS), kebutuhan rombongan (ramah anak/lansia), jumlah orang, dan catatan; memperhatikan jam buka; waktu tempuh OSRM, cerita LokaCerita, halte TransitKu, rute Google Maps; hapus tempat lalu rencana disusun ulang; simpan di HP dengan nama rencana; bagikan teks + tautan rute Google Maps per hari |
 | Profil | Atur minat, riwayat check-in, keluar |
 
 Navigasi: stack (Login/Daftar, Detail, Tulis Ulasan) + bottom tab (Beranda, Cari, Rencana, Profil). Sesi disimpan di SecureStore dan diperpanjang otomatis saat aplikasi dibuka.
@@ -39,11 +39,11 @@ URL API dibaca dari `EXPO_PUBLIC_API_URL` (lihat `.env.example`); bawaan `https:
 
 Kategori tempat (`src/utils/labels.js`) mengikuti backend: sejarah, alam & taman kota, seni & budaya, hiburan, kuliner & kafe untuk aktivitas; makanan dan fesyen untuk oleh-oleh. Satu tempat = satu kategori, yaitu alasan utama orang datang. Kerajinan disembunyikan dari filter sampai ada tempatnya di katalog.
 
-Itinerary disusun `src/utils/itinerary.js` (algoritma greedy, tanpa AI): hanya dari katalog JejakBandung, nilai tempat = skor ulasan + kecocokan minat + bonus hidden gem − waktu tempuh, dibatasi budget, 8 jam per hari (mulai 09.00), dan jam buka tempat. Hari terakhir ditutup oleh-oleh: tempat berikutnya hanya dipilih bila setelahnya masih ada toko oleh-oleh yang terjangkau dan buka.
+Itinerary disusun `src/utils/itinerary.js` (algoritma greedy, tanpa AI): hanya dari katalog JejakBandung, nilai tempat = skor ulasan + kecocokan minat + bonus hidden gem − waktu tempuh, dibatasi budget, 8 jam per hari (mulai 09.00), paling banyak 4 tempat per hari (`maxStops`, tempo santai), dan jam buka tempat. Hari terakhir ditutup oleh-oleh: tempat berikutnya hanya dipilih bila setelahnya masih ada toko oleh-oleh yang terjangkau dan buka.
 
 Jam buka dibaca dari teks `jam_buka` di katalog (`src/utils/hours.js`), tanpa menambah data. Rentang jam yang tertulis ("08.00-16.00") dipakai apa adanya; kata waktu ("Pagi-sore", "Siang-malam") ditafsirkan sebagai perkiraan (pagi 08.00, siang 10.00, sore 15.00–18.00, malam sampai 21.00), dan teks yang tidak terbaca tidak membatasi. Kunjungan harus selesai sebelum tutup; bila tiba sebelum buka, waktu menunggu dihitung seperti waktu tempuh. Hari tutup ("Senin tutup") belum dipakai karena rencana belum punya tanggal. Biaya yang ditampilkan adalah perkiraan minimum (harga tiket atau belanja terendah), belum termasuk transport, makan, dan parkir.
 
-Pilihan ramah anak/lansia menyaring kandidat memakai field `ramah_anak`/`ramah_lansia` dari katalog. Tempat yang dihapus pengguna dikeluarkan dari daftar kandidat sebelum algoritma dipanggil, jadi algoritmanya sama dan slot kosong terisi kandidat terbaik berikutnya. Budget tetap per orang; jumlah orang hanya mengalikan total biaya. Catatan disimpan dan ikut dibagikan, tidak diolah otomatis. Rencana terakhir disimpan di HP (`src/utils/planShare.js`, SecureStore) dan bisa dibuka tanpa internet.
+Pilihan ramah anak/lansia menyaring kandidat memakai field `ramah_anak`/`ramah_lansia` dari katalog. Tempat yang dihapus pengguna dikeluarkan dari daftar kandidat sebelum algoritma dipanggil, jadi algoritmanya sama dan slot kosong terisi kandidat terbaik berikutnya. Budget tetap per orang; jumlah orang hanya mengalikan total biaya. Catatan disimpan dan ikut dibagikan, tidak diolah otomatis. Titik awal selalu posisi pengguna; pusat kota (Alun-Alun) hanya dipakai otomatis bila izin lokasi ditolak, GPS mati, posisi tidak terbaca (posisi terakhir maks. 10 menit dicoba dulu), atau di luar Kota Bandung, dan alasannya ditampilkan. Rencana terakhir disimpan di HP beserta namanya (opsional; kosong = "Rencana N hari, tanggal") (`src/utils/planShare.js`, SecureStore) dan bisa dibuka tanpa internet.
 
 Key mitra diisi di `.env` lokal (`EXPO_PUBLIC_LOKACERITA_KEY`, `EXPO_PUBLIC_TRANSITKU_KEY`) dan untuk APK lewat variabel EAS, tidak pernah di-commit.
 
@@ -78,7 +78,7 @@ Ganti nama berkas hasil unduhan menjadi `Aplikasi_Release.apk`. Ikon dan splash 
 ## Pengujian
 
 ```bash
-npm test          # 102 uji Jest
+npm test          # 120 uji Jest
 npx expo export --platform android   # memastikan bundle terkompilasi
 ```
 
@@ -95,6 +95,7 @@ npx expo export --platform android   # memastikan bundle terkompilasi
 | `labels.test.js` | label kategori baru, kode lama tetap terbaca, pilihan filter tanpa duplikat |
 | `integration.test.js` | seksi mitra di Detail Tempat dan layar Rencana (normal, mitra mati semua, katalog gagal, hapus tempat dan kembalikan, ramah anak dan keterangan biaya, jumlah orang dan catatan ikut dibagikan, simpan lalu buka lagi, hapus rencana tersimpan) |
 | `planShare.test.js` | jumlah orang, biaya rombongan, catatan, kebutuhan rombongan, teks bagikan dengan tautan Google Maps dan keterangan biaya, simpan dan baca SecureStore, data tersimpan rusak |
+| `transit.test.js` | menit jalan kaki ke halte, rute koridor dari nama koridor, jam operasi format Indonesia, nama halte tanpa "Halte" ganda |
 
 ### Tabel uji fungsional
 
