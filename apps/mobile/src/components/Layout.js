@@ -4,7 +4,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import T from './T';
-import { colors, gutter, radius } from '../theme';
+import { colors, gutter, radius, spacing } from '../theme';
 
 export function ScreenHeader({ eyebrow, title, subtitle, right, style }) {
   const insets = useSafeAreaInsets();
@@ -36,7 +36,7 @@ export function Wordmark({ size = 34 }) {
 export function Masthead({ right }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.masthead, { paddingTop: insets.top + 14 }]}>
+    <View style={[styles.masthead, { paddingTop: insets.top + spacing.md }]}>
       <Wordmark size={22} />
       {right ? <T variant="small" color="ink3">{right}</T> : null}
     </View>
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: gutter, paddingBottom: 16 },
   masthead: {
     flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between',
-    paddingHorizontal: gutter, paddingBottom: 4,
+    paddingHorizontal: gutter, paddingBottom: spacing.xxs,
   },
   float: {
     backgroundColor: 'rgba(255,255,255,0.94)',

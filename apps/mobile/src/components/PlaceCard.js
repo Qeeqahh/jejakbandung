@@ -1,10 +1,12 @@
 // Tempat dalam daftar. variant "row" (default): thumbnail + teks, mudah dipindai.
-// variant "feature": foto besar berjudul serif untuk item teratas Beranda.
+// variant "feature": item teratas Beranda sebagai "halaman pembuka" buku panduan: foto, nama serif,
+// satu-dua kalimat deskripsi, lalu meta. Tanpa foto, bidang ikonnya dibuat pendek agar tidak
+// menghabiskan layar untuk kotak kosong.
 import React from 'react';
 import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import T from './T';
-import { colors, gutter, radius, serif } from '../theme';
+import { colors, gutter, hairline, radius, spacing } from '../theme';
 import { formatBiaya, formatRating } from '../utils/format';
 import { kategoriLabel } from '../utils/labels';
 
@@ -54,7 +56,7 @@ function Meta({ place }) {
 function Gem() {
   return (
     <View style={styles.gem}>
-      <Ionicons name="diamond-outline" size={12} color={colors.brand} style={{ marginRight: 5 }} />
+      <Ionicons name="diamond-outline" size={13} color={colors.ink} style={{ marginRight: spacing.xxs }} />
       <T variant="small" style={styles.gemText}>Hidden Gem</T>
     </View>
   );
@@ -73,12 +75,15 @@ export default function PlaceCard({ place, onPress, variant = 'row', last = fals
         accessibilityLabel={place.nama}
         style={({ pressed }) => [styles.feature, pressed && { opacity: 0.92 }]}
       >
-        <PlacePhoto place={place} style={styles.featurePhoto} iconSize={36} />
-        <T variant="title" style={{ marginTop: 16, fontSize: 24, lineHeight: 30 }} numberOfLines={2}>{place.nama}</T>
-        <T variant="small" color="ink2" style={{ marginTop: 4 }} numberOfLines={1}>
+        <PlacePhoto place={place} style={[styles.featurePhoto, !place.foto && styles.featureNoPhoto]} iconSize={place.foto ? 36 : 28} />
+        <T variant="title" style={{ marginTop: spacing.md }} numberOfLines={2}>{place.nama}</T>
+        <T variant="small" color="ink2" style={{ marginTop: spacing.xxs }} numberOfLines={1}>
           {rank ? `Nomor ${rank} · ` : ''}{eyebrowOf(place)}
         </T>
-        <View style={{ marginTop: 8 }}><Meta place={place} /></View>
+        {place.deskripsi ? (
+          <T variant="body" color="ink2" style={{ marginTop: spacing.xs }} numberOfLines={2} testID="feature-desc">{place.deskripsi}</T>
+        ) : null}
+        <View style={{ marginTop: spacing.xs }}><Meta place={place} /></View>
         {place.hidden_gem && !hideGem ? <Gem /> : null}
       </Pressable>
     );
@@ -89,16 +94,16 @@ export default function PlaceCard({ place, onPress, variant = 'row', last = fals
       onPress={press}
       accessibilityRole="button"
       accessibilityLabel={place.nama}
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: 'rgba(27,26,23,0.03)' }]}
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.sunken }]}
     >
       {rank ? (
-        <T style={styles.rank} accessibilityLabel={`Peringkat ${rank}`}>{rank}</T>
+        <T variant="subhead" color="ink3" style={styles.rank} accessibilityLabel={`Peringkat ${rank}`}>{rank}</T>
       ) : null}
       <PlacePhoto place={place} style={styles.thumb} />
       <View style={[styles.body, !last && styles.rule]}>
         <T variant="subhead" numberOfLines={2}>{place.nama}</T>
-        <T variant="small" color="ink2" style={{ marginTop: 2 }} numberOfLines={1}>{eyebrowOf(place)}</T>
-        <View style={{ marginTop: 8 }}><Meta place={place} /></View>
+        <T variant="small" color="ink2" style={{ marginTop: spacing.xxs }} numberOfLines={1}>{eyebrowOf(place)}</T>
+        <View style={{ marginTop: spacing.xs }}><Meta place={place} /></View>
         {place.hidden_gem && !hideGem ? <Gem /> : null}
       </View>
     </Pressable>
@@ -108,15 +113,18 @@ export default function PlaceCard({ place, onPress, variant = 'row', last = fals
 const styles = StyleSheet.create({
   photo: { backgroundColor: colors.line },
   placeholder: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.sunken },
-  rank: { fontFamily: serif, fontSize: 20, lineHeight: 24, color: colors.ink3, width: 28, alignSelf: 'center', fontVariant: ['tabular-nums'] },
-  feature: { paddingHorizontal: gutter, paddingTop: 20, paddingBottom: 12 },
+  // Peringkat memakai sans: serif hanya untuk nama tempat, judul layar, merek, dan monogram (DESIGN.md).
+  rank: { width: 28, alignSelf: 'center', fontVariant: ['tabular-nums'] },
+  feature: { paddingHorizontal: gutter, paddingTop: spacing.lg, paddingBottom: spacing.sm },
   featurePhoto: { width: '100%', aspectRatio: 3 / 2, borderRadius: radius.md },
+  featureNoPhoto: { aspectRatio: 3 / 1 },
   row: { flexDirection: 'row', paddingLeft: gutter },
-  thumb: { width: 76, height: 76, borderRadius: radius.sm, marginVertical: 16 },
-  body: { flex: 1, marginLeft: 16, paddingRight: gutter, paddingVertical: 16, justifyContent: 'center' },
-  rule: { borderBottomWidth: 1, borderBottomColor: colors.line },
+  thumb: { width: 76, height: 76, borderRadius: radius.sm, marginVertical: spacing.md },
+  body: { flex: 1, marginLeft: spacing.md, paddingRight: gutter, paddingVertical: spacing.md, justifyContent: 'center' },
+  rule: { borderBottomWidth: hairline, borderBottomColor: colors.line },
   metaRow: { flexDirection: 'row', alignItems: 'center' },
-  dot: { marginHorizontal: 6 },
-  gem: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
-  gemText: { color: colors.brand, fontWeight: '600', fontSize: 12 },
+  dot: { marginHorizontal: spacing.xs },
+  gem: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xs },
+  // Tinta, bukan hijau: hijau hanya untuk aksi primer, status aktif, dan terverifikasi.
+  gemText: { color: colors.ink, fontWeight: '600' },
 });

@@ -9,10 +9,10 @@ import RatingStars from '../components/RatingStars';
 import T from '../components/T';
 import { PhotoCredit, PlacePhoto } from '../components/PlaceCard';
 import { IconButton, SectionTitle } from '../components/Layout';
-import { CachedBanner, ErrorView, InlineAlert, LoadingView } from '../components/StateViews';
+import { CachedBanner, EmptyView, ErrorView, InlineAlert, LoadingView } from '../components/StateViews';
 import { LearningSpotsSection, TransitSection } from '../components/PartnerSections';
 import ApiService from '../services/ApiService';
-import { colors, gutter } from '../theme';
+import { colors, gutter, hairline, radius, spacing } from '../theme';
 import { formatBiaya, formatDurasi, mapsUrl } from '../utils/format';
 import { formatTanggal, initials, kategoriLabel } from '../utils/labels';
 
@@ -20,7 +20,7 @@ function Fact({ label, value, wide }) {
   return (
     <View style={[styles.fact, wide && { width: '100%' }]}>
       <T variant="label">{label}</T>
-      <T variant="subhead" style={{ marginTop: 6 }}>{value}</T>
+      <T variant="subhead" style={{ marginTop: spacing.xxs }}>{value}</T>
     </View>
   );
 }
@@ -43,7 +43,7 @@ function Review({ r, last }) {
       <View style={styles.revHead}>
         <View style={styles.avatar}><T variant="small" style={{ fontWeight: '600', color: colors.ink2 }}>{initials(r.nama_pengulas || 'Pengguna')}</T></View>
         <View style={{ flex: 1 }}>
-          <T variant="subhead" style={{ fontSize: 15 }} numberOfLines={1}>{r.nama_pengulas || 'Pengguna'}</T>
+          <T variant="subhead" numberOfLines={1}>{r.nama_pengulas || 'Pengguna'}</T>
           <View style={styles.revSub}>
             <RatingStars value={r.rating} size={12} />
             {r.created ? <T variant="small" color="ink3" style={{ marginLeft: 8 }}>{formatTanggal(r.created)}</T> : null}
@@ -52,7 +52,7 @@ function Review({ r, last }) {
         {r.terverifikasi ? (
           <View style={styles.verified} accessibilityLabel="Ulasan terverifikasi">
             <Ionicons name="checkmark-circle" size={14} color={colors.brand} style={{ marginRight: 4 }} />
-            <T variant="small" style={{ color: colors.brand, fontWeight: '600', fontSize: 12 }}>Terverifikasi</T>
+            <T variant="small" style={{ color: colors.brand, fontWeight: '600' }}>Terverifikasi</T>
           </View>
         ) : null}
       </View>
@@ -150,8 +150,8 @@ export default function PlaceDetailScreen({ route, navigation }) {
           </View>
           {place.hidden_gem ? (
             <View style={styles.gem}>
-              <Ionicons name="diamond-outline" size={14} color={colors.brand} style={{ marginRight: 6 }} />
-              <T variant="small" style={{ color: colors.brand, fontWeight: '600' }}>Hidden Gem</T>
+              <Ionicons name="diamond-outline" size={14} color={colors.ink} style={{ marginRight: spacing.xxs }} />
+              <T variant="small" style={{ color: colors.ink, fontWeight: '600' }}>Hidden Gem</T>
               <T variant="small" color="ink2"> · dinilai tinggi, jarang diulas</T>
             </View>
           ) : null}
@@ -169,8 +169,8 @@ export default function PlaceDetailScreen({ route, navigation }) {
             accessibilityRole="link"
             style={({ pressed }) => [styles.mapRow, pressed && { opacity: 0.7 }]}
           >
-            <T variant="subhead" style={{ fontSize: 15, color: colors.brand }}>Buka di Google Maps</T>
-            <Ionicons name="open-outline" size={15} color={colors.brand} style={{ marginLeft: 6 }} />
+            <T variant="subhead" style={{ color: colors.brand }}>Buka di Google Maps</T>
+            <Ionicons name="open-outline" size={16} color={colors.brand} style={{ marginLeft: spacing.xs }} />
           </Pressable>
           <TransitSection place={place} />
 
@@ -198,10 +198,10 @@ export default function PlaceDetailScreen({ route, navigation }) {
         {reviews.cached ? <CachedBanner /> : null}
         {reviews.status === 'loading' ? <LoadingView compact label="Memuat ulasan..." /> : null}
         {reviews.status === 'error' ? <ErrorView compact message={reviews.message} /> : null}
+        {/* Kosong memakai pola yang sama dengan memuat dan galat di atasnya (ikon garis polos, teks tengah). */}
         {reviews.status === 'ok' && !reviews.items.length ? (
-          <View style={[styles.pad, { paddingTop: 12 }]}>
-            <T variant="body" color="ink2">Belum ada ulasan. Check-in dulu, lalu jadilah yang pertama menulis ulasan terverifikasi.</T>
-          </View>
+          <EmptyView compact icon="chatbubble-outline" title="Belum ada ulasan"
+            message="Check-in di lokasi, lalu tulis ulasan pertama. Ulasanmu akan bertanda Terverifikasi." />
         ) : null}
         <View style={{ paddingHorizontal: gutter }}>
           {reviews.items.map((r, i) => <Review key={r.id} r={r} last={i === reviews.items.length - 1} />)}
@@ -211,7 +211,7 @@ export default function PlaceDetailScreen({ route, navigation }) {
       {/* Bilah atas muncul setelah foto lewat, agar tombol kembali tidak menimpa teks. */}
       <Animated.View
         pointerEvents="none"
-        style={[styles.topbar, { height: insets.top + 56, opacity: barOpacity }]}
+        style={[styles.topbar, { height: insets.top + 56, paddingTop: insets.top, opacity: barOpacity }]}
       >
         <T variant="subhead" numberOfLines={1} style={styles.topTitle}>{place.nama}</T>
       </Animated.View>
@@ -235,38 +235,39 @@ export default function PlaceDetailScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  credit: { paddingHorizontal: gutter, paddingTop: 6 },
+  credit: { paddingHorizontal: gutter, paddingTop: spacing.xs },
   root: { flex: 1, backgroundColor: colors.paper },
   hero: { width: '100%', height: 320 },
   back: { position: 'absolute', left: 12 },
   topbar: {
     position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.paper,
-    borderBottomWidth: 1, borderBottomColor: colors.line, justifyContent: 'flex-end',
+    borderBottomWidth: hairline, borderBottomColor: colors.line, justifyContent: 'center',
   },
-  topTitle: { marginLeft: 64, marginRight: gutter, marginBottom: 17 },
+  // Judul ditengahkan pada bilah 56 px; 64 = ruang tombol kembali (12 + 40 + 12).
+  topTitle: { marginLeft: 64, marginRight: gutter },
   pad: { paddingHorizontal: gutter, paddingTop: 24 },
-  scoreRow: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
-  gem: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 10 },
+  scoreRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.sm },
+  gem: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: spacing.sm },
   facts: {
-    flexDirection: 'row', flexWrap: 'wrap', marginTop: 24,
-    borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line, paddingTop: 4, paddingBottom: 4,
+    flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.xl,
+    borderTopWidth: hairline, borderBottomWidth: hairline, borderColor: colors.line, paddingVertical: spacing.xxs,
   },
-  fact: { width: '50%', paddingVertical: 14, paddingRight: 12 },
-  mapRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingVertical: 10, marginTop: 4 },
+  fact: { width: '50%', paddingVertical: spacing.sm, paddingRight: spacing.sm },
+  mapRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', paddingVertical: spacing.sm, marginTop: spacing.xxs },
   checks: {},
-  check: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 },
-  review: { paddingVertical: 20 },
-  rule: { borderBottomWidth: 1, borderBottomColor: colors.line },
+  check: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.xs },
+  review: { paddingVertical: spacing.lg },
+  rule: { borderBottomWidth: hairline, borderBottomColor: colors.line },
   revHead: { flexDirection: 'row', alignItems: 'center' },
   avatar: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: colors.sunken,
+    width: 36, height: 36, borderRadius: radius.full, backgroundColor: colors.sunken,
     alignItems: 'center', justifyContent: 'center', marginRight: 12,
   },
-  revSub: { flexDirection: 'row', alignItems: 'center', marginTop: 3 },
+  revSub: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xxs },
   verified: { flexDirection: 'row', alignItems: 'center', marginLeft: 8 },
   tips: { marginTop: 12, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: colors.lineStrong },
   bar: {
-    paddingHorizontal: gutter, paddingTop: 12, backgroundColor: colors.paper,
-    borderTopWidth: 1, borderTopColor: colors.line,
+    paddingHorizontal: gutter, paddingTop: spacing.sm, backgroundColor: colors.paper,
+    borderTopWidth: hairline, borderTopColor: colors.line,
   },
 });

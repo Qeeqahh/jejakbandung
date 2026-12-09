@@ -7,7 +7,7 @@ import { Masthead } from '../components/Layout';
 import { CachedBanner, EmptyView, ErrorView, LoadingView } from '../components/StateViews';
 import { useAuth } from '../context/AuthContext';
 import ApiService from '../services/ApiService';
-import { colors, gutter } from '../theme';
+import { colors, gutter, spacing } from '../theme';
 import { kategoriLabel } from '../utils/labels';
 
 const SEGMENTS = [
@@ -15,6 +15,13 @@ const SEGMENTS = [
   { key: 'foryou', label: 'Cocok untukmu', testID: 'seg-foryou' },
   { key: 'gems', label: 'Hidden Gem', testID: 'seg-gems' },
 ];
+
+// Pesan kosong per daftar: menjelaskan kenapa kosong, bukan sekadar "tidak ada data".
+const EMPTY = {
+  popular: 'Belum ada tempat yang diulas. Ulasan pertama akan muncul di sini.',
+  gems: 'Belum ada tempat berskor tinggi yang masih jarang diulas.',
+  foryou: 'Belum ada tempat yang cocok dengan minatmu. Coba tambah minat di Profil.',
+};
 
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -82,13 +89,18 @@ export default function HomeScreen({ navigation }) {
     );
   } else if (state.status === 'loading' && !refreshing) body = <LoadingView label="Memuat tempat..." />;
   else if (state.status === 'error') body = <ErrorView message={state.message} onRetry={() => load(seg)} />;
-  else if (!state.items.length) body = <EmptyView title="Belum ada tempat" message="Belum ada tempat untuk daftar ini." />;
+  else if (!state.items.length) {
+    body = (
+      <EmptyView title="Belum ada tempat" message={EMPTY[seg]}
+        {...(seg === 'foryou' ? { actionLabel: 'Ubah minat', onAction: () => navigation.navigate('Profil') } : {})} />
+    );
+  }
   else {
     body = (
       <FlatList
         data={state.items}
         keyExtractor={(p) => p.id}
-        contentContainerStyle={{ paddingBottom: 24 }}
+        contentContainerStyle={{ paddingBottom: spacing.xl }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.ink3} colors={[colors.brand]} />}
         renderItem={({ item, index }) => (
           <PlaceCard place={item} onPress={open} variant={index === 0 ? 'feature' : 'row'} last={index === state.items.length - 1} hideGem={seg === 'gems'}
@@ -111,7 +123,7 @@ export default function HomeScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.paper },
-  intro: { paddingHorizontal: gutter, paddingTop: 14 },
+  intro: { paddingHorizontal: gutter, paddingTop: spacing.md },
   link: { color: colors.ink, fontWeight: '600', textDecorationLine: 'underline' },
 });
 

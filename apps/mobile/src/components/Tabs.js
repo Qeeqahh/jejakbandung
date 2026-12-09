@@ -2,7 +2,7 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import T from './T';
-import { colors, gutter } from '../theme';
+import { colors, gutter, hairline, spacing } from '../theme';
 
 export default function Tabs({ items, value, onChange, style }) {
   return (
@@ -20,7 +20,7 @@ export default function Tabs({ items, value, onChange, style }) {
               style={styles.tab}
               hitSlop={{ top: 4, bottom: 4 }}
             >
-              <T variant="subhead" style={{ fontSize: 14, color: on ? colors.ink : colors.ink3 }}>{it.label}</T>
+              <T variant="body" style={{ fontWeight: '600', color: on ? colors.ink : colors.ink3 }}>{it.label}</T>
               <View style={[styles.underline, on && { backgroundColor: colors.ink }]} />
             </Pressable>
           );
@@ -31,7 +31,8 @@ export default function Tabs({ items, value, onChange, style }) {
 }
 
 const styles = StyleSheet.create({
-  bar: { borderBottomWidth: 1, borderBottomColor: colors.line },
-  tab: { marginRight: 20, paddingTop: 12 },
-  underline: { height: 2, marginTop: 11, backgroundColor: 'transparent', marginBottom: -1 },
+  bar: { borderBottomWidth: hairline, borderBottomColor: colors.line },
+  // Tinggi tab 12 + 22 + 12 + 2 = 48 px (target sentuh). marginBottom -1: garis bawah aktif menimpa garis rambut.
+  tab: { marginRight: spacing.lg, paddingTop: spacing.sm },
+  underline: { height: 2, marginTop: spacing.sm, backgroundColor: 'transparent', marginBottom: -hairline },
 });
