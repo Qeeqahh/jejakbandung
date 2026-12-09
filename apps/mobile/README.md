@@ -78,7 +78,7 @@ Ganti nama berkas hasil unduhan menjadi `Aplikasi_Release.apk`. Ikon dan splash 
 ## Pengujian
 
 ```bash
-npm test          # 122 uji Jest
+npm test          # 124 uji Jest
 npx expo export --platform android   # memastikan bundle terkompilasi
 ```
 
@@ -96,6 +96,7 @@ npx expo export --platform android   # memastikan bundle terkompilasi
 | `integration.test.js` | seksi mitra di Detail Tempat dan layar Rencana (normal, mitra mati semua, katalog gagal, hapus tempat dan kembalikan, ramah anak dan keterangan biaya, jumlah orang dan catatan ikut dibagikan, simpan lalu buka lagi, hapus rencana tersimpan) |
 | `planShare.test.js` | jumlah orang, biaya rombongan, catatan, kebutuhan rombongan, teks bagikan dengan tautan Google Maps dan keterangan biaya, simpan dan baca SecureStore, data tersimpan rusak |
 | `transit.test.js` | menit jalan kaki ke halte, rute koridor dari nama koridor, jam operasi format Indonesia, nama halte tanpa "Halte" ganda |
+| `profile.test.js` | minat di Profil dikelompokkan seperti tab Cari (aktivitas dan oleh-oleh), simpan minat dari dua kelompok |
 
 ### Tabel uji fungsional
 

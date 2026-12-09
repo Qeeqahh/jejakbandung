@@ -14,7 +14,12 @@ import { API_URL } from '../config';
 import { colors, gutter } from '../theme';
 import { KATEGORI_AKTIVITAS, KATEGORI_OLEH, formatTanggal, initials, kategoriLabel } from '../utils/labels';
 
-const MINAT = [...KATEGORI_AKTIVITAS, ...KATEGORI_OLEH];
+// Dikelompokkan sama seperti tab di layar Cari, agar "Kuliner & kafe" (makan di tempat)
+// tidak tertukar dengan "Makanan" (toko oleh-oleh).
+const MINAT_GROUPS = [
+  { key: 'aktivitas', title: 'Aktivitas Seru', items: KATEGORI_AKTIVITAS },
+  { key: 'oleh', title: 'Oleh-oleh', items: KATEGORI_OLEH },
+];
 const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
 
 export default function ProfileScreen() {
@@ -90,10 +95,15 @@ export default function ProfileScreen() {
         >
           Minatmu
         </SectionTitle>
-        <T variant="small" color="ink2" style={{ marginBottom: 16 }}>Menentukan isi daftar Cocok Untukmu di Beranda.</T>
-        <View style={styles.wrap}>
-          {MINAT.map((m) => <Chip key={m} label={kategoriLabel(m)} selected={minat.includes(m)} onPress={() => toggle(m)} testID={`minat-${m}`} />)}
-        </View>
+        <T variant="small" color="ink2" style={{ marginBottom: 16 }}>Dipakai untuk daftar Cocok Untukmu di Beranda dan sebagai pilihan awal di Rencana.</T>
+        {MINAT_GROUPS.map((g, i) => (
+          <View key={g.key} style={i ? { marginTop: 12 } : null} testID={`minat-group-${g.key}`}>
+            <T variant="label" style={{ marginBottom: 8 }}>{g.title}</T>
+            <View style={styles.wrap}>
+              {g.items.map((m) => <Chip key={m} label={kategoriLabel(m)} selected={minat.includes(m)} onPress={() => toggle(m)} testID={`minat-${m}`} />)}
+            </View>
+          </View>
+        ))}
         {msg.text ? <InlineAlert tone={msg.ok ? 'success' : 'danger'} style={{ marginTop: 8 }}>{msg.text}</InlineAlert> : null}
         {dirty || saving ? (
           <Button title="Simpan minat" onPress={save} loading={saving} style={{ marginTop: 16 }} testID="btn-save-minat" />
