@@ -1,8 +1,14 @@
 import * as SecureStore from 'expo-secure-store';
 import {
-  buildShareText, cleanCatatan, COST_NOTE, clampOrang, compactPlan, isValidSaved, loadSavedPlan, SAVED_PLAN_KEY, savePlan,
-  totalForGroup,
+  buildShareText, cleanCatatan, cleanNama, COST_NOTE, clampOrang, compactPlan, defaultNama, isValidSaved, loadSavedPlan,
+  SAVED_PLAN_KEY, savePlan, totalForGroup,
 } from '../src/utils/planShare';
+
+test('nama rencana: dirapikan, dibatasi 60 karakter, dan ada nama bawaan', () => {
+  expect(cleanNama('  Liburan   keluarga ')).toBe('Liburan keluarga');
+  expect(cleanNama('x'.repeat(80)).length).toBe(60);
+  expect(defaultNama(2, new Date(2026, 11, 9))).toBe('Rencana 2 hari, 9/12/2026');
+});
 
 const START = { id: 'start', lat: -6.9219, lng: 107.6069, label: 'Alun-Alun Bandung (pusat kota)' };
 const place = (id, lat, lng) => ({

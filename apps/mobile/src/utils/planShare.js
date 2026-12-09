@@ -10,6 +10,7 @@ import { formatRupiah } from './format';
 export const SAVED_PLAN_KEY = 'jb_saved_plan';
 export const ORANG_OPTIONS = [1, 2, 3, 4, 5, 6];
 export const MAX_CATATAN = 200;
+export const MAX_NAMA = 60;
 const FORMAT_VERSION = 1;
 
 export function clampOrang(n) {
@@ -22,6 +23,14 @@ export function clampOrang(n) {
 export function totalForGroup(perOrang, orang) {
   const p = Number(perOrang);
   return (Number.isFinite(p) && p > 0 ? p : 0) * clampOrang(orang);
+}
+
+// Nama rencana tersimpan (opsional). Kosong = nama bawaan dari jumlah hari dan tanggal disimpan.
+export function cleanNama(s) {
+  return String(s || '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAMA);
+}
+export function defaultNama(days, date = new Date()) {
+  return `Rencana ${days} hari, ${date.getDate()}/${date.getMonth() + 1}/${date.getFullYear()}`;
 }
 
 export function cleanCatatan(s) {
@@ -43,6 +52,7 @@ export function compactPlan({ plan, start, params }, now = new Date()) {
     v: FORMAT_VERSION,
     savedAt: now.toISOString(),
     params: {
+      nama: cleanNama(params.nama) || defaultNama(params.days, now),
       days: params.days,
       budget: params.budget === undefined ? null : params.budget,
       minat: Array.isArray(params.minat) ? params.minat : [],
@@ -107,10 +117,14 @@ export function ramahLabel({ ramahAnak, ramahLansia } = {}) {
   return [ramahAnak && 'ramah anak', ramahLansia && 'ramah lansia'].filter(Boolean).join(' dan ');
 }
 
-export function buildShareText({ plan, start, days, orang = 1, catatan = '', ramahAnak = false, ramahLansia = false }) {
+export function buildShareText({ plan, start, days, orang = 1, catatan = '', ramahAnak = false, ramahLansia = false, nama = '' }) {
   const n = clampOrang(orang);
   const note = cleanCatatan(catatan);
-  const lines = [`Rencana Perjalanan JejakBandung (${days} hari)`, `Titik awal: ${start.label}`];
+  const title = cleanNama(nama);
+  const lines = [
+    ...(title ? [title] : []),
+    `Rencana Perjalanan JejakBandung (${days} hari)`, `Titik awal: ${start.label}`,
+  ];
   if (n > 1) lines.push(`Rombongan: ${n} orang`);
   const ramah = ramahLabel({ ramahAnak, ramahLansia });
   if (ramah) lines.push(`Hanya tempat ${ramah}`);
