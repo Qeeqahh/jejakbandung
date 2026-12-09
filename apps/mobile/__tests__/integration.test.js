@@ -52,12 +52,17 @@ describe('TransitSection', () => {
       source: 'live',
       stops: [{ id: 's1', name: 'Museum Pos Indonesia', corridor: { code: 'FD-1' }, toward: 'Pasar Baru ABC', distance_m: 119 }],
       arrivals: [{ vehicle_id: 'v1', plate_number: 'D 1982 AE', eta_min: 6, crowd_status: 'RED', load_factor: 84 }],
-      corridor: { fare: 4900, operating_hours: '04:30 - 20:00 WIB' },
+      corridor: {
+        code: 'FD-1', name: 'Metro Jabar Trans FD-1: Simpang Soetta Kircon – Pasar Baru ABC', mode: 'Bus Kota',
+        fare: 4900, operating_hours: '04:30 - 20:00 WIB',
+      },
     });
-    const { findByText, getByText } = await render(<TransitSection place={PLACE} />);
-    expect(await findByText('Museum Pos Indonesia')).toBeTruthy();
-    expect(getByText(/Tarif Rp 4\.900/)).toBeTruthy();
-    expect(getByText(/± 6 menit/)).toBeTruthy();
+    const { findByText, getByText, getByTestId } = await render(<TransitSection place={PLACE} />);
+    expect(await findByText('Halte Museum Pos Indonesia')).toBeTruthy();
+    expect(getByText('±1 menit jalan (119 m)')).toBeTruthy();
+    expect(getByTestId('transit-route').props.children).toBe('FD-1: Simpang Soetta Kircon – Pasar Baru ABC');
+    expect(getByText('Arah Pasar Baru ABC · Bus Kota · Tarif Rp 4.900 · beroperasi 04.30–20.00')).toBeTruthy();
+    expect(getByText(/±6 menit/)).toBeTruthy();
     expect(getByText(/Penuh \(84%\)/)).toBeTruthy();
   });
 
@@ -87,8 +92,8 @@ describe('PlanScreen', () => {
     await fireEvent.press(getByTestId('btn-susun'));
     expect(await findByTestId('plan-result')).toBeTruthy();
     expect(getByText('Museum Konferensi Asia Afrika')).toBeTruthy();
-    expect(getByText(/Cerita LokaCerita: Gedung Merdeka/)).toBeTruthy();
-    expect(getAllByText(/Halte MJT terdekat/).length).toBeGreaterThan(0);
+    expect(getByText(/Cerita di dekatnya: Gedung Merdeka/)).toBeTruthy();
+    expect(getAllByText(/^Bus /).length).toBeGreaterThan(0);
     expect(getByTestId('plan-transit-source')).toBeTruthy();
     expect(getByTestId('travel-source').props.children).toMatch(/OSRM/);
   });
@@ -144,12 +149,16 @@ describe('PlanScreen', () => {
   test('halte di rencana menampilkan tarif koridor TransitKu', async () => {
     mockServices();
     const FD1 = { id: 'fd1', code: 'FD-1' };
-    PartnerService.getNearbyStops.mockResolvedValue({ source: 'live', items: [{ name: 'Halte Uji', corridor: FD1, distance_m: 300 }] });
+    PartnerService.getNearbyStops.mockResolvedValue({
+      source: 'live', items: [{ name: 'Halte Uji', corridor: FD1, toward: 'Pasar Baru ABC', distance_m: 300 }],
+    });
     PartnerService.getCorridors.mockResolvedValue({ source: 'live', byId: { fd1: { ...FD1, fare: 4900 } } });
     const r = await render(<PlanScreen navigation={{ navigate: jest.fn() }} />);
     await fireEvent.press(r.getByTestId('btn-susun'));
     expect(await r.findByTestId('stop-kaa')).toBeTruthy();
-    expect(r.getAllByText(/Halte MJT terdekat: Halte Uji \(FD-1\).*Rp\s?4\.900 sekali naik/).length).toBeGreaterThan(0);
+    expect(r.getByTestId('bus-kaa').props.children.join('')).toBe('Bus FD-1 arah Pasar Baru ABC');
+    // "Halte Uji" tidak menjadi "Halte Halte Uji"; 300 m ≈ 4 menit jalan.
+    expect(r.getAllByText('Halte Uji, ±4 menit jalan · Rp 4.900 sekali naik').length).toBeGreaterThan(0);
   });
 
   test('koridor TransitKu gagal: halte tetap tampil tanpa tarif', async () => {
@@ -159,8 +168,59 @@ describe('PlanScreen', () => {
     const r = await render(<PlanScreen navigation={{ navigate: jest.fn() }} />);
     await fireEvent.press(r.getByTestId('btn-susun'));
     expect(await r.findByTestId('stop-kaa')).toBeTruthy();
-    expect(r.getAllByText(/Halte MJT terdekat: Halte Uji/).length).toBeGreaterThan(0);
+    expect(r.getAllByText(/^Halte Uji, ±4 menit jalan$/).length).toBeGreaterThan(0);
     expect(r.queryByText(/sekali naik/)).toBeNull();
+  });
+
+  test('lokasi saya: posisi terkini gagal, posisi terakhir dipakai sebagai titik awal', async () => {
+    mockServices();
+    const Location = require('expo-location');
+    Location.getCurrentPositionAsync.mockRejectedValueOnce(new Error('timeout'));
+    Location.getLastKnownPositionAsync.mockResolvedValueOnce({ coords: { latitude: -6.8915, longitude: 107.6107 } });
+    const r = await render(<PlanScreen navigation={{ navigate: jest.fn() }} />);
+    await fireEvent.press(r.getByTestId('btn-susun'));
+    expect(await r.findByTestId('stop-kaa')).toBeTruthy();
+    expect(r.getByText(/menit dari Lokasi saya/)).toBeTruthy();
+    expect(r.queryByText(/pusat kota/)).toBeNull();
+  });
+
+  test('lokasi saya: GPS mati diberi tahu dengan jelas', async () => {
+    mockServices();
+    const Location = require('expo-location');
+    Location.hasServicesEnabledAsync.mockResolvedValueOnce(false);
+    const r = await render(<PlanScreen navigation={{ navigate: jest.fn() }} />);
+    await fireEvent.press(r.getByTestId('btn-susun'));
+    expect(await r.findByText(/GPS\) di HP sedang mati/)).toBeTruthy();
+  });
+
+  test('pilihan diubah setelah disusun: muncul ajakan susun ulang', async () => {
+    mockServices();
+    const r = await render(<PlanScreen navigation={{ navigate: jest.fn() }} />);
+    await fireEvent.press(r.getByTestId('btn-susun'));
+    expect(await r.findByTestId('stop-kaa')).toBeTruthy();
+    expect(r.queryByTestId('plan-stale')).toBeNull();
+    await fireEvent.press(r.getByTestId('days-2'));
+    expect(r.getByTestId('plan-stale')).toBeTruthy();
+    await fireEvent.press(r.getByTestId('days-1'));
+    expect(r.queryByTestId('plan-stale')).toBeNull();
+  });
+
+  test('tempo santai: paling banyak 4 tempat per hari; nama kosong memakai nama bawaan', async () => {
+    const many = Array.from({ length: 8 }, (_, i) => ({
+      id: `t${i}`, nama: `Tempat ${i}`, tipe: 'aktivitas', kategori: 'sejarah', lat: -6.92, lng: 107.61,
+      biaya_min: 0, biaya_max: 0, durasi_menit: 30, skor_rating: 4, jumlah_ulasan: 5,
+    }));
+    jest.spyOn(ApiService, 'getPlaces').mockResolvedValue({ items: many });
+    jest.spyOn(PartnerService, 'getTravelMatrix').mockResolvedValue({ source: 'estimate', minutes: [] });
+    jest.spyOn(PartnerService, 'getLearningSpots').mockResolvedValue({ source: 'live', items: [] });
+    jest.spyOn(PartnerService, 'getNearbyStops').mockResolvedValue({ source: 'live', items: [] });
+    jest.spyOn(PartnerService, 'getCorridors').mockResolvedValue({ source: 'live', byId: {} });
+    const r = await render(<PlanScreen navigation={{ navigate: jest.fn() }} />);
+    await fireEvent.press(r.getByTestId('btn-susun'));
+    await r.findByTestId('plan-result');
+    expect(r.getAllByTestId(/^stop-/).length).toBe(4);
+    await fireEvent.press(r.getByTestId('btn-save'));
+    expect((await r.findByTestId('save-msg')).props.children).toMatch(/"Rencana 1 hari, \d+\/\d+\/\d{4}" disimpan/);
   });
 
   test('garis jejak: tiap tempat punya ruas tempuh, kop hari meringkas, alasan tidak mengulang waktu tempuh', async () => {
@@ -172,7 +232,7 @@ describe('PlanScreen', () => {
     expect(flat(r.getByTestId('day-summary-1'))).toMatch(/^\d+ tempat, selesai \d{2}\.\d{2}$/);
     const legs = r.getAllByTestId(/^leg-/);
     expect(legs.length).toBe(r.getAllByTestId(/^stop-/).length);
-    expect(r.getByText(/menit dari Alun-Alun Bandung/)).toBeTruthy(); // ruas pertama dari titik awal
+    expect(r.getByText(/menit dari Lokasi saya/)).toBeTruthy(); // ruas pertama dari titik awal (selalu posisi pengguna)
     expect(r.queryByText(/menit dari (titik awal|tempat sebelumnya)/)).toBeNull();
   });
 
@@ -213,8 +273,9 @@ describe('PlanScreen', () => {
     const { getByTestId, findByTestId, unmount } = await render(<PlanScreen navigation={{ navigate: jest.fn() }} />);
     await fireEvent.press(getByTestId('btn-susun'));
     await findByTestId('plan-result');
+    await fireEvent.changeText(getByTestId('plan-name'), '  Liburan   keluarga ');
     await fireEvent.press(getByTestId('btn-save'));
-    expect((await findByTestId('save-msg')).props.children).toMatch(/disimpan/);
+    expect((await findByTestId('save-msg')).props.children).toMatch(/"Liburan keluarga" disimpan/);
     const [key, raw] = SecureStore.setItemAsync.mock.calls[SecureStore.setItemAsync.mock.calls.length - 1];
     expect(key).toBe('jb_saved_plan');
     await unmount();
@@ -223,6 +284,7 @@ describe('PlanScreen', () => {
     SecureStore.getItemAsync.mockResolvedValueOnce(raw);
     const calls = getPlaces.mock.calls.length;
     const screen = await render(<PlanScreen navigation={{ navigate: jest.fn() }} />);
+    expect((await screen.findByTestId('saved-plan-name')).props.children).toBe('Liburan keluarga');
     const openBtn = await screen.findByTestId('btn-open-saved');
     await fireEvent.press(openBtn);
     expect(screen.getByTestId('plan-result')).toBeTruthy();

@@ -27,11 +27,14 @@ import { estimateTravelMin, formatJarak, haversineM, inBandung, PUSAT_KOTA } fro
 import { buildItinerary, directionsUrl, formatJam } from '../utils/itinerary';
 import { KATEGORI_AKTIVITAS, kategoriLabel } from '../utils/labels';
 import {
-  buildShareText, cleanCatatan, compactPlan, COST_NOTE, deleteSavedPlan, loadSavedPlan, MAX_CATATAN, ORANG_OPTIONS,
+  buildShareText, cleanCatatan, compactPlan, COST_NOTE, defaultNama, deleteSavedPlan, loadSavedPlan, MAX_CATATAN, MAX_NAMA, ORANG_OPTIONS,
   ramahLabel, savePlan, totalForGroup,
 } from '../utils/planShare';
+import { halteName, walkMinutes } from '../utils/transit';
 
 const DAYS = [1, 2, 3];
+// Tempo santai: paling banyak 4 tempat per hari (termasuk oleh-oleh penutup), sisa waktu menjadi jeda.
+const STOPS_PER_DAY = 4;
 
 // Teks ruas perjalanan di garis jejak. Waktu tempuh dan menunggu buka tampil di sini, jadi
 // tidak diulang di daftar alasan tempat.
@@ -58,13 +61,27 @@ function Group({ title, children }) {
   );
 }
 
-async function resolveStart(mode) {
+// Titik awal selalu posisi pengguna. Pusat kota hanya cadangan otomatis (izin ditolak, GPS mati,
+// posisi tidak terbaca, atau di luar Kota Bandung), dan alasannya selalu ditampilkan.
+async function resolveStart() {
   const center = { id: 'start', lat: PUSAT_KOTA.lat, lng: PUSAT_KOTA.lng, label: PUSAT_KOTA.label };
-  if (mode !== 'gps') return { start: center, note: '' };
   try {
     const perm = await Location.requestForegroundPermissionsAsync();
     if (perm.status !== 'granted') return { start: center, note: 'Izin lokasi ditolak, titik awal memakai pusat kota.' };
-    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    // GPS di HP mati: getCurrentPositionAsync pasti gagal, jadi beri tahu penyebabnya dengan jelas.
+    const servicesOn = Location.hasServicesEnabledAsync ? await Location.hasServicesEnabledAsync().catch(() => true) : true;
+    if (!servicesOn) return { start: center, note: 'Lokasi (GPS) di HP sedang mati. Nyalakan lalu susun ulang; sementara titik awal memakai pusat kota.' };
+    // Posisi terkini bisa gagal di dalam gedung atau saat sinyal lemah; posisi terakhir (maks. 10 menit) dipakai sebagai cadangan.
+    let pos = null;
+    try {
+      pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    } catch (_) {
+      pos = null;
+    }
+    if (!pos && Location.getLastKnownPositionAsync) {
+      pos = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000 }).catch(() => null);
+    }
+    if (!pos) return { start: center, note: 'Lokasi tidak terbaca (sinyal GPS lemah), titik awal memakai pusat kota. Coba susun ulang di luar ruangan.' };
     const { latitude: lat, longitude: lng } = pos.coords;
     if (!inBandung(lat, lng)) return { start: center, note: 'Posisimu di luar Kota Bandung, titik awal memakai pusat kota.' };
     return { start: { id: 'start', lat, lng, label: 'Lokasi saya' }, note: '' };
@@ -79,7 +96,6 @@ export default function PlanScreen({ navigation }) {
   const [days, setDays] = useState(1);
   const [budget, setBudget] = useState(300000);
   const [minat, setMinat] = useState(((user && user.minat) || []).filter((k) => MINAT.includes(k)));
-  const [startMode, setStartMode] = useState('center');
   const [orang, setOrang] = useState(1);
   const [catatan, setCatatan] = useState('');
   // Kebutuhan rombongan: bila dipilih, hanya tempat bertanda ramah anak/lansia yang menjadi kandidat.
@@ -90,6 +106,7 @@ export default function PlanScreen({ navigation }) {
   const [state, setState] = useState({ status: 'idle' });
   const [saved, setSaved] = useState(null); // rencana tersimpan di HP (ringkasan)
   const [saveMsg, setSaveMsg] = useState(null); // { tone, text }
+  const [namaRencana, setNamaRencana] = useState(''); // nama rencana saat disimpan (opsional)
 
   useEffect(() => {
     let alive = true;
@@ -110,7 +127,7 @@ export default function PlanScreen({ navigation }) {
   //   atau dikembalikan, jadi tidak ada spinner dan tidak ada permintaan ulang ke server.
   const planFor = (base, excl) => buildItinerary(
     base.pool.filter((p) => !excl.includes(p.id)),
-    { ...base.opts, start: base.start, travelMin: base.travelMin },
+    { ...base.opts, maxStops: STOPS_PER_DAY, start: base.start, travelMin: base.travelMin },
   );
 
   // Halte MJT per tempat disimpan di halteCache (hasil Promise.allSettled); hanya tempat yang
@@ -162,6 +179,7 @@ export default function PlanScreen({ navigation }) {
   const susun = async (excl = excluded) => {
     setState({ status: 'loading' });
     setSaveMsg(null);
+    setNamaRencana(''); // rencana baru, nama dikosongkan lagi
     let res;
     try {
       res = await ApiService.getPlaces({ perPage: 100, sort: '-skor_rating,-jumlah_ulasan' });
@@ -172,7 +190,7 @@ export default function PlanScreen({ navigation }) {
     // Kandidat disaring kebutuhan rombongan. Tempat yang dihapus pengguna tetap ada di `pool`
     // (dan di matriks OSRM) supaya bisa dikembalikan tanpa memuat ulang; ia dibuang di planFor().
     const pool = (res.items || []).filter((p) => (!ramahAnak || p.ramah_anak === true) && (!ramahLansia || p.ramah_lansia === true));
-    const { start, note } = await resolveStart(startMode);
+    const { start, note } = await resolveStart();
 
     // Waktu tempuh dari OSRM (satu permintaan matriks untuk titik awal + semua kandidat).
     const points = [start, ...pool.map((p) => ({ id: p.id, lat: Number(p.lat), lng: Number(p.lng) }))];
@@ -229,7 +247,7 @@ export default function PlanScreen({ navigation }) {
   const share = async () => {
     if (state.status !== 'ok') return;
     const message = buildShareText({
-      plan: state.plan, start: state.start, days: state.plan.days.length, orang, catatan, ...state.ramah,
+      plan: state.plan, start: state.start, days: state.plan.days.length, orang, catatan, ...state.ramah, nama: namaRencana,
     });
     try {
       await Share.share({ message });
@@ -240,12 +258,16 @@ export default function PlanScreen({ navigation }) {
     if (state.status !== 'ok') return;
     const data = compactPlan({
       plan: state.plan, start: state.start,
-      params: { ...(state.base ? state.base.opts : { days, budget, minat }), startMode, orang, catatan, excluded, ...state.ramah },
+      params: {
+        ...(state.base ? state.base.opts : { days, budget, minat }), startMode: 'gps', orang, catatan, excluded, ...state.ramah,
+        nama: namaRencana,
+      },
     });
     try {
       await savePlan(data);
       setSaved(data);
-      setSaveMsg({ tone: 'success', text: 'Rencana disimpan di HP ini. Bisa dibuka lagi tanpa internet.' });
+      setNamaRencana(data.params.nama);
+      setSaveMsg({ tone: 'success', text: `"${data.params.nama}" disimpan di HP ini. Bisa dibuka lagi tanpa internet.` });
     } catch (_) {
       setSaveMsg({ tone: 'danger', text: 'Rencana gagal disimpan. Coba lagi.' });
     }
@@ -258,7 +280,7 @@ export default function PlanScreen({ navigation }) {
     setDays(p.days);
     setBudget(p.budget);
     setMinat(p.minat);
-    setStartMode(p.startMode);
+    setNamaRencana(p.nama || '');
     setOrang(p.orang);
     setCatatan(p.catatan);
     setExcluded(p.excluded);
@@ -279,6 +301,14 @@ export default function PlanScreen({ navigation }) {
 
   const empty = state.status === 'ok' && !state.plan.days.some((d) => d.stops.length);
   const fromSaved = state.status === 'ok' && !!state.savedAt;
+  // Rencana yang tampil dibekukan saat disusun (lihat base). Bila formulir diubah sesudahnya, beri tahu
+  // bahwa perubahan baru berlaku setelah Susun rencana ditekan lagi.
+  const b = state.status === 'ok' ? state.base : null;
+  const stale = !!b && (
+    b.opts.days !== days || b.opts.budget !== budget
+    || [...b.opts.minat].sort().join() !== [...minat].sort().join()
+    || b.ramah.ramahAnak !== ramahAnak || b.ramah.ramahLansia !== ramahLansia
+  );
   const fmtTanggal = (iso) => {
     const d = new Date(iso);
     return Number.isNaN(d.getTime()) ? '' : `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
@@ -298,10 +328,6 @@ export default function PlanScreen({ navigation }) {
         </Group>
         <Group title="Minat (boleh lebih dari satu)">
           {MINAT.map((k) => <Chip key={k} label={kategoriLabel(k)} selected={minat.includes(k)} onPress={() => toggleMinat(k)} testID={`minat-${k}`} />)}
-        </Group>
-        <Group title="Titik awal">
-          <Chip label="Pusat kota" selected={startMode === 'center'} onPress={() => setStartMode('center')} testID="start-center" />
-          <Chip label="Lokasi saya" selected={startMode === 'gps'} onPress={() => setStartMode('gps')} testID="start-gps" />
         </Group>
         <Group title="Kebutuhan rombongan">
           <Chip label="Ramah anak" selected={ramahAnak} onPress={() => setRamahAnak((v) => !v)} testID="plan-ramah-anak" />
@@ -323,9 +349,17 @@ export default function PlanScreen({ navigation }) {
         ) : null}
         <Button title="Susun rencana" icon="sparkles-outline" onPress={() => susun()} loading={state.status === 'loading'}
           style={{ marginTop: 20 }} testID="btn-susun" />
+        {stale ? (
+          <T variant="small" color="ink2" style={{ marginTop: spacing.xs }} testID="plan-stale">
+            Pilihan berubah sejak rencana disusun. Tekan Susun rencana untuk menerapkannya.
+          </T>
+        ) : null}
         {saved && !fromSaved ? (
           <View style={styles.savedCard} testID="saved-plan">
-            <T variant="subhead">Rencana tersimpan</T>
+            <T variant="label">Rencana tersimpan</T>
+            <T variant="subhead" style={{ marginTop: spacing.xxs }} numberOfLines={2} testID="saved-plan-name">
+              {saved.params.nama || 'Tanpa nama'}
+            </T>
             <T variant="small" color="ink2" style={{ marginTop: spacing.xxs }}>
               {saved.plan.days.length} hari · {saved.plan.days.reduce((a, d) => a + d.stops.length, 0)} tempat · disimpan {fmtTanggal(saved.savedAt)}
             </T>
@@ -358,7 +392,7 @@ export default function PlanScreen({ navigation }) {
             ) : null}
             <T variant="small" color="ink3" testID="travel-source">
               {fromSaved
-                ? `Rencana tersimpan (${fmtTanggal(state.savedAt)}). Tekan "Susun rencana" untuk menyusun ulang dengan data terbaru.`
+                ? `Rencana tersimpan${namaRencana ? ` "${namaRencana}"` : ''} (${fmtTanggal(state.savedAt)}). Tekan "Susun rencana" untuk menyusun ulang dengan data terbaru.`
                 : state.travelSource === 'osrm'
                   ? 'Waktu tempuh dihitung OSRM (rute jalan).'
                   : 'Layanan rute tidak terjangkau, waktu tempuh memakai perkiraan jarak.'}
@@ -419,17 +453,26 @@ export default function PlanScreen({ navigation }) {
                           {ex.spot ? (
                             <View style={styles.extra}>
                               <Ionicons name="book-outline" size={14} color={colors.ink3} style={styles.extraIcon} />
-                              <T variant="small" color="ink2" style={{ flex: 1 }}>Cerita LokaCerita: {ex.spot.name} ({formatJarak(ex.spot.distanceM)})</T>
+                              <T variant="small" color="ink2" style={{ flex: 1 }}>Cerita di dekatnya: {ex.spot.name}, {formatJarak(ex.spot.distanceM)}</T>
                             </View>
                           ) : null}
                           {ex.halte ? (
                             <View style={styles.extra}>
                               <Ionicons name="bus-outline" size={14} color={colors.ink3} style={styles.extraIcon} />
-                              <T variant="small" color="ink2" style={{ flex: 1 }}>
-                                Halte MJT terdekat: {ex.halte.name}{ex.halte.corridor ? ` (${ex.halte.corridor.code})` : ''}
-                                {ex.halte.distance_m != null ? `, ${formatJarak(ex.halte.distance_m)}` : ''}
-                                {ex.fare ? ` · ${formatRupiah(ex.fare)} sekali naik` : ''}
-                              </T>
+                              <View style={{ flex: 1 }}>
+                                {/* Yang ditanya orang lebih dulu: naik bus apa dan ke arah mana. */}
+                                <T variant="small" color="ink" testID={`bus-${s.place.id}`}>
+                                  {ex.halte.corridor && ex.halte.corridor.code ? `Bus ${ex.halte.corridor.code}` : 'Bus Metro Jabar Trans'}
+                                  {ex.halte.toward ? ` arah ${ex.halte.toward}` : ''}
+                                </T>
+                                <T variant="small" color="ink2">
+                                  {[
+                                    halteName(ex.halte.name)
+                                      + (walkMinutes(ex.halte.distance_m) ? `, ±${walkMinutes(ex.halte.distance_m)} menit jalan` : ''),
+                                    ex.fare ? `${formatRupiah(ex.fare)} sekali naik` : null,
+                                  ].filter(Boolean).join(' · ')}
+                                </T>
+                              </View>
                             </View>
                           ) : null}
                           </View>
@@ -450,7 +493,12 @@ export default function PlanScreen({ navigation }) {
             })}
             {saveMsg ? <InlineAlert tone={saveMsg.tone} style={{ marginTop: 16 }} testID="save-msg">{saveMsg.text}</InlineAlert> : null}
             {!fromSaved ? (
-              <Button title="Simpan rencana" icon="bookmark-outline" variant="secondary" onPress={simpan} style={{ marginTop: 16 }} testID="btn-save" />
+              <>
+                <Field label="Nama rencana (opsional)" value={namaRencana} onChangeText={(v) => setNamaRencana(v.slice(0, MAX_NAMA))}
+                  placeholder={defaultNama(state.plan.days.length)} style={{ marginTop: spacing.lg, marginBottom: 0 }}
+                  hint="Kosongkan untuk memakai nama bawaan." testID="plan-name" />
+                <Button title="Simpan rencana" icon="bookmark-outline" variant="secondary" onPress={simpan} style={{ marginTop: spacing.sm }} testID="btn-save" />
+              </>
             ) : null}
             <Button title="Bagikan rencana + rute Google Maps" icon="share-outline" variant="ghost" onPress={share}
               style={{ marginTop: 8 }} testID="btn-share" />

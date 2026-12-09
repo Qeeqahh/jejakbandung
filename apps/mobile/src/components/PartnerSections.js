@@ -12,6 +12,7 @@ import PartnerService from '../services/PartnerService';
 import { colors, radius } from '../theme';
 import { formatJarak } from '../utils/geo';
 import { formatRupiah } from '../utils/format';
+import { corridorRoute, formatJamOperasi, halteName, walkMinutes } from '../utils/transit';
 
 const CROWD = {
   GREEN: { label: 'Longgar', color: '#2E7D32' },
@@ -98,6 +99,11 @@ export function TransitSection({ place }) {
   const d = s.data || {};
   const stop = (d.stops || [])[0];
   const arrivals = (d.arrivals || []).slice(0, 2);
+  // Koridor lengkap (dari /corridors) diutamakan; bila gagal dimuat, pakai ringkasan koridor di data halte.
+  const cor = d.corridor || (stop && stop.corridor) || null;
+  const code = (stop && stop.corridor && stop.corridor.code) || (cor && cor.code) || '';
+  const route = corridorRoute(cor);
+  const walk = stop ? walkMinutes(stop.distance_m) : null;
   return (
     <View testID="section-transitku">
       <SectionTitle style={{ marginTop: 24 }} action={<T variant="small" color="ink3">dari TransitKu</T>}>
@@ -112,23 +118,31 @@ export function TransitSection({ place }) {
             <View style={styles.card}>
               <Ionicons name="bus-outline" size={18} color={colors.brand} style={{ marginRight: 12, marginTop: 2 }} />
               <View style={{ flex: 1 }}>
-                <T variant="subhead" style={{ fontSize: 15 }}>{stop.name}</T>
-                <T variant="small" color="ink2">
-                  {[stop.corridor && stop.corridor.code, stop.toward ? `arah ${stop.toward}` : null, stop.distance_m != null ? `${formatJarak(stop.distance_m)} dari sini` : null]
-                    .filter(Boolean).join(' · ')}
-                </T>
-                {d.corridor ? (
-                  <T variant="small" color="ink2">
-                    {[d.corridor.fare ? `Tarif ${formatRupiah(d.corridor.fare)}` : null, d.corridor.operating_hours].filter(Boolean).join(' · ')}
+                <T variant="subhead" style={{ fontSize: 15 }}>{halteName(stop.name)}</T>
+                {walk ? (
+                  <T variant="small" color="ink2">±{walk} menit jalan ({formatJarak(stop.distance_m)})</T>
+                ) : null}
+                {code || route ? (
+                  <T variant="small" color="ink" style={{ marginTop: 6 }} testID="transit-route">
+                    {[code, route].filter(Boolean).join(': ')}
                   </T>
                 ) : null}
+                <T variant="small" color="ink2">
+                  {[
+                    stop.toward ? `Arah ${stop.toward}` : null,
+                    d.corridor && d.corridor.mode ? d.corridor.mode : null,
+                    d.corridor && d.corridor.fare ? `Tarif ${formatRupiah(d.corridor.fare)}` : null,
+                    d.corridor && d.corridor.operating_hours ? `beroperasi ${formatJamOperasi(d.corridor.operating_hours)}` : null,
+                  ].filter(Boolean).join(' · ')}
+                </T>
                 {arrivals.length ? (
                   <View style={{ marginTop: 8 }}>
+                    <T variant="label" color="ink3" style={{ marginBottom: 2 }}>Bus berikutnya</T>
                     {arrivals.map((a) => {
                       const c = CROWD[a.crowd_status] || { label: 'Kepadatan tidak diketahui', color: colors.ink3 };
                       return (
                         <View key={a.vehicle_id} style={styles.arrival}>
-                          <T variant="small" style={{ fontWeight: '600', color: colors.ink, width: 72 }}>± {a.eta_min} menit</T>
+                          <T variant="small" style={{ fontWeight: '600', color: colors.ink, width: 72 }}>±{a.eta_min} menit</T>
                           <View style={[styles.dot, { backgroundColor: c.color }]} />
                           <T variant="small" color="ink2" style={{ flex: 1 }}>
                             {c.label}{a.load_factor != null ? ` (${Math.round(a.load_factor)}%)` : ''} · {a.plate_number}
@@ -139,7 +153,7 @@ export function TransitSection({ place }) {
                     <T variant="small" color="ink3" style={{ marginTop: 4 }}>Waktu tiba dan kepadatan adalah perkiraan TransitKu.</T>
                   </View>
                 ) : (
-                  <T variant="small" color="ink3" style={{ marginTop: 6 }}>Belum ada bus tersinkron yang menuju halte ini.</T>
+                  <T variant="small" color="ink3" style={{ marginTop: 6 }}>Belum ada data bus yang menuju halte ini.</T>
                 )}
               </View>
             </View>
